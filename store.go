@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -21,6 +22,7 @@ const (
 	defaultMax  = 49400
 	// Через роутер по одному открывать сотни портов слишком долго, а дома столько и не нужно.
 	routerPorts = 40
+	seatQuiet   = 40 * time.Second // столько молчит порт, который можно отдать другому
 	maxLinks    = 200
 )
 
@@ -34,6 +36,8 @@ type Link struct {
 	Used     time.Time `json:"used"`
 	// Байты за этот месяц: и принятые, и отданные, как их считают хостинги.
 	Month uint64 `json:"month"`
+	// Это не сама ссылка, а временный пропуск по ней.
+	Guest bool `json:"-"`
 }
 
 // Config лежит на диске целиком. В нём пароли, поэтому читать файл может только его владелец.
@@ -253,6 +257,21 @@ func (s *Store) login(user string) (Link, bool) {
 	for _, link := range s.conf.Links {
 		if link.User == user {
 			return link, true
+		}
+	}
+	// Временный пропуск: «логин~день».
+	name, day, ok := cutLast(user, "~")
+	if !ok {
+		return Link{}, false
+	}
+	for _, link := range s.conf.Links {
+		if link.User != name {
+			continue
+		}
+		for _, one := range guestDays(time.Now()) {
+			if strconv.FormatInt(one, 10) == day {
+				return guestOf(&link, one), true
+			}
 		}
 	}
 	return Link{}, false

@@ -3,7 +3,7 @@
 #
 #   tests/strict.sh <роутер сервера> <роутер P2Call> <IPv6: 4 или 6> <команда…>
 #
-# Роутер бывает soft (домашний: порт снаружи один на всех) и hard (мобильный оператор: для каждого
+# С NEAR=1 команда запускается дважды: дома у сервера и снаружи. Роутер бывает soft (домашний: порт снаружи один на всех) и hard (мобильный оператор: для каждого
 # собеседника свой). Обычных прав достаточно: сеть живёт в отдельном пространстве имён.
 set -euo pipefail
 export PATH="$PATH:/sbin:/usr/sbin"
@@ -80,4 +80,13 @@ P2CALL_STRICT=world ip netns exec world "$ROLES/roles" -test.run TestStrictWorld
 sleep 1
 P2CALL_STRICT=server ip netns exec server "$ROLES/roles" -test.run TestStrictServer -test.timeout 0 -test.v &
 sleep 5
+# NEAR=1: ссылка есть только у того, кто дома рядом с сервером, а второй стучится снаружи без неё.
+if [ -n "${NEAR:-}" ]; then
+	export P2CALL_SHARE="$ROLES/share"
+	ip netns exec server env P2CALL_SIDE=home P2CALL_STRICT=ws://9.9.9.1 "$@" &
+	near=$!
+	ip netns exec client env P2CALL_SIDE=away P2CALL_STRICT=ws://9.9.9.1 "$@"
+	wait $near
+	exit
+fi
 ip netns exec client env P2CALL_STRICT=ws://9.9.9.1 "$@"

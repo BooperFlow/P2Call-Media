@@ -224,7 +224,8 @@ func (a *Air) open(data []byte, at netip.AddrPort, now time.Time) {
 		return
 	}
 	link, ok := a.node.store.login(user)
-	if !ok || !hmac.Equal(mac, seal([]byte(link.Password), data[:len(data)-32])) {
+	// Свои стримы гость через сервер не раздаёт.
+	if !ok || link.Guest || !hmac.Equal(mac, seal([]byte(link.Password), data[:len(data)-32])) {
 		a.node.refuse()
 		a.refuse(nonce, refusedLogin, at)
 		return

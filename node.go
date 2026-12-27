@@ -292,6 +292,9 @@ func (n *Node) AllocatePacketConn(ask turn.AllocateListenerConfig) (net.PacketCo
 	}
 	conf := n.store.get()
 	low, high := span(&conf)
+	if n.taken() > high-low {
+		n.evict(time.Now())
+	}
 	for _, shift := range rand.Perm(high - low + 1) {
 		port := low + shift
 		conn, err := net.ListenUDP("udp4", &net.UDPAddr{Port: port})
@@ -302,6 +305,7 @@ func (n *Node) AllocatePacketConn(ask turn.AllocateListenerConfig) (net.PacketCo
 		_ = conn.SetWriteBuffer(1 << 20)
 		now := time.Now()
 		one := &relay{UDPConn: conn, node: n, link: ask.UserID, port: port, since: now, pace: pace{when: now}}
+		one.last.Store(now.UnixNano())
 		n.mu.Lock()
 		n.relays[port] = one
 		n.mu.Unlock()
@@ -309,6 +313,26 @@ func (n *Node) AllocatePacketConn(ask turn.AllocateListenerConfig) (net.PacketCo
 	}
 	n.log.add("log_full", "")
 	return nil, nil, errors.New("no free ports")
+}
+
+func (n *Node) taken() int {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	return len(n.relays)
+}
+
+// evict освобождает место, когда их не осталось. Приложение могло закрыться не попрощавшись, и порт
+// за ним держится ещё десять минут; берём тот, что молчит дольше всех.
+func (n *Node) evict(now time.Time) {
+	var idle *relay
+	for _, one := range n.all() {
+		if now.Sub(time.Unix(0, one.last.Load())) > seatQuiet && (idle == nil || one.last.Load() < idle.last.Load()) {
+			idle = one
+		}
+	}
+	if idle != nil {
+		idle.Close()
+	}
 }
 
 // relay — порт одного соединения.
@@ -325,6 +349,7 @@ type relay struct {
 	since time.Time
 	total atomic.Uint64
 	pace  pace
+	last  atomic.Int64 // когда по нему что-то шло
 }
 
 // pace считает скорость между двумя взглядами на счётчик.
@@ -350,6 +375,7 @@ func (p *pace) rate(total uint64, now time.Time) float64 {
 func (r *relay) add(size int) {
 	r.bytes.Add(2 * uint64(size))
 	r.total.Add(uint64(size))
+	r.last.Store(time.Now().UnixNano())
 }
 
 func (r *relay) Close() error {

@@ -164,9 +164,16 @@ func (n *Node) hearSession(node string, done <-chan struct{}) {
 	socket.SetReadLimit(1 << 16)
 	conf := n.store.get()
 	names, links := []string{}, map[string]*Link{}
+	days := guestDays(time.Now())
 	for i := range conf.Links {
-		name := knockName(&conf.Links[i])
-		names, links[name] = append(names, name), &conf.Links[i]
+		doors := []Link{conf.Links[i]}
+		for _, day := range days {
+			doors = append(doors, guestOf(&conf.Links[i], day))
+		}
+		for _, link := range doors {
+			name := knockName(&link)
+			names, links[name] = append(names, name), &link
+		}
 	}
 	if len(names) == 0 {
 		return
@@ -190,7 +197,7 @@ func (n *Node) hearSession(node string, done <-chan struct{}) {
 				return
 			case <-beat.C:
 			}
-			if !n.listening() || n.store.linksVersion() != version {
+			if !n.listening() || n.store.linksVersion() != version || guestDays(time.Now()) != days {
 				cancel()
 				return
 			}
