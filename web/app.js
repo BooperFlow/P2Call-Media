@@ -142,7 +142,6 @@ function link(one) {
   return h("article.link", null,
     h("div.name", null, h("h3", null, name), h("small", null, new Date(one.used).getFullYear() > 2000 ? used.filter(Boolean).join(" · ") : t("never"))),
     one.link ? line(one.link) : h("p.soft", null, t("link_wait")),
-    one.home && h("div.near", null, h("small", null, t("link_home")), line(one.home)),
     view.code === one.id && one.code && drawCode(one.code),
     h("div.row", null,
       one.code && button(t("code"), () => { view.code = view.code === one.id ? null : one.id; draw(); }, "quiet"),
@@ -155,7 +154,7 @@ function links() {
   const input = h("input", { id: "fresh", maxLength: 40, "aria-label": t("ask_name"), placeholder: t("ask_name") });
   return h("section.block", null,
     h("div.head", null, h("h2", null, t("links")), !view.fresh && button(t("new_link"), () => { view.fresh = true; draw(true); document.getElementById("fresh").focus(); })),
-    h("p.soft", null, `${t("where_paste")} ${t("links_note")}`),
+    h("p.soft", null, `${t("link_one")} ${t("where_paste")} ${t("links_note")}`),
     view.fresh && h("form.link", { onsubmit: async (event) => { event.preventDefault(); if (await act("link/new", { name: input.value })) { view.fresh = false; draw(true); } } },
       input, h("div.row", null, h("button.main", null, t("create")), button(t("cancel"), () => { view.fresh = false; draw(true); }))),
     state.links.map(link));

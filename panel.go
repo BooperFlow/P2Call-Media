@@ -160,7 +160,6 @@ type LinkView struct {
 	ID     string    `json:"id"`
 	Name   string    `json:"name"`
 	Link   string    `json:"link"`
-	Home   string    `json:"home,omitempty"`
 	Code   []string  `json:"code"`
 	Active int       `json:"active"`
 	Month  uint64    `json:"month"`
@@ -235,9 +234,10 @@ func (a *App) state() State {
 	if host == "" && external != nil {
 		host = external.String()
 	}
-	near := ""
-	if local, ok := localIP(); ok && local.IsPrivate() && (external == nil || *external != local) {
-		near = local.String()
+	// Внешний адрес неизвестен: хватит и домашнего. Ссылка одна, а какой адрес сейчас годится, P2Call
+	// узнаёт у самого сервера.
+	if local, ok := localIP(); host == "" && ok {
+		host = local.String()
 	}
 	active := a.node.active()
 	for i := range conf.Links {
@@ -246,9 +246,6 @@ func (a *App) state() State {
 		if host != "" {
 			view.Link = linkText(link, host, conf.Port)
 			view.Code = drawCode(view.Link)
-		}
-		if near != "" && near != host {
-			view.Home = linkText(link, near, conf.Port)
 		}
 		state.Busy += view.Active
 		state.Month += link.Month

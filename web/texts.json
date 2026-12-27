@@ -95,9 +95,9 @@
   "ru": "Ссылка появится, когда сервер узнает свой адрес.",
   "en": "The link will appear once the server knows its address."
  },
- "link_home": {
-  "ru": "Для устройств в этой же сети",
-  "en": "For devices in the same network"
+ "link_one": {
+  "ru": "Одна ссылка подходит и дома, и снаружи: P2Call сам выберет короткую дорогу.",
+  "en": "One link works both at home and away: P2Call picks the shortest way."
  },
  "where_paste": {
   "ru": "Куда вставить: P2Call → Настройки → Аккаунты → база → Медиасервер.",
@@ -664,8 +664,8 @@
   "en": "Allow"
  },
  "phone_note": {
-  "ru": "Держите телефон на зарядке и в Wi-Fi: из мобильной сети к нему не подключиться.",
-  "en": "Keep the phone charging and on Wi-Fi: it cannot be reached over mobile data."
+  "ru": "Держите телефон на зарядке и в Wi-Fi. В мобильной сети до него достучатся не все, а трафик быстро кончится.",
+  "en": "Keep the phone charging and on Wi-Fi. On mobile data not everyone will reach it, and the data runs out fast."
  },
  "refused": {
   "ru": "Неверных входов",

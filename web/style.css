@@ -71,7 +71,6 @@ button:disabled { opacity: .55; cursor: default; }
 .link .name { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }
 .link .name h3 { flex: 1; min-width: 8ch; overflow-wrap: anywhere; }
 .text { display: block; font: .88rem/1.5 ui-monospace, monospace; background: var(--ground); border-radius: 8px; padding: 10px 12px; overflow-wrap: anywhere; user-select: all; }
-.near { display: grid; gap: 8px; }
 .qr { width: 220px; max-width: 100%; background: #fff; padding: 14px; border-radius: 10px; color: #000; }
 label.field { display: grid; gap: 6px; }
 label.field > span, .title { font-weight: 550; }

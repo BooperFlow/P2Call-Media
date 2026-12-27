@@ -122,11 +122,8 @@ func (p *phone) show(to io.Writer, state *State) {
 			continue
 		}
 		fmt.Fprintln(to, "   ", link.Link)
-		if link.Home != "" {
-			fmt.Fprintf(to, "    %s: %s\n", p.say("link_home"), link.Home)
-		}
 	}
-	fmt.Fprintf(to, "\n  %s\n", p.say("where_paste"))
+	fmt.Fprintf(to, "\n  %s\n  %s\n", p.say("link_one"), p.say("where_paste"))
 	if state.Newest != "" {
 		fmt.Fprintf(to, "  %s %s: p2call-media update\n", p.say("newer"), state.Newest)
 	}
