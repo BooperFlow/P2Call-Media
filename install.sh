@@ -127,7 +127,7 @@ on_its_own() {
   # systemd не запустит программу от имени, которого в системе нет.
   if ! getent passwd "$OWNER" >/dev/null; then
     groupadd -r -g "$OWNER" "$NAME" 2>/dev/null || true
-    useradd -r -u "$OWNER" -g "$OWNER" -d "$DATA" -M -s /usr/sbin/nologin "$NAME" ||
+    useradd -K SYS_UID_MAX=65000 -r -u "$OWNER" -g "$OWNER" -d "$DATA" -M -s /usr/sbin/nologin "$NAME" ||
       fail 'не создать пользователя для сервера' 'cannot create a user for the server'
   fi
   cat >"/etc/systemd/system/$NAME.service" <<END
@@ -188,11 +188,16 @@ tell() { if [ "$LANGUAGE_SET" = ru ]; then echo "$1"; else echo "$2"; fi; }
 inside() {
   if [ "$HOW" = docker ]; then
     if [ -t 0 ] && [ -t 1 ]; then docker exec -it "$NAME" /p2call-media "$@"; else docker exec -i "$NAME" /p2call-media "$@"; fi
-  else P2CALL_MEDIA_DIR=$DATA /usr/local/lib/p2call-media/server "$@"; fi
+  else
+    # От имени root настройки достались бы root, и сервер их уже не прочитал бы.
+    export P2CALL_MEDIA_DIR=$DATA
+    if have setpriv; then setpriv --reuid "$NAME" --regid "$NAME" --clear-groups /usr/local/lib/p2call-media/server "$@"
+    else su -s /bin/sh -c '"$0" "$@"' "$NAME" -- /usr/local/lib/p2call-media/server "$@"; fi
+  fi
 }
 # Открывает порты сервера в экране системы (add) или закрывает (delete).
 firewall() {
-  ports=$(inside ports | tr -d '\r') || return 0
+  ports=$(inside ports </dev/null | tr -d '\r') || return 0
   set -- "$1" $ports
   [ $# = 4 ] || return 0
   if have ufw && ufw status 2>/dev/null | grep -q '^Status: active'; then
@@ -212,9 +217,9 @@ firewall() {
 }
 case "${1:-menu}" in
   menu)
-    firewall_was=$(inside ports || true)
+    firewall_was=$(inside ports </dev/null || true)
     inside menu "$LANGUAGE_SET"
-    [ "$firewall_was" = "$(inside ports || true)" ] || firewall add ;;
+    [ "$firewall_was" = "$(inside ports </dev/null || true)" ] || firewall add ;;
   status|on|off) inside "$1" "$LANGUAGE_SET" ;;
   panel|ports|health|version) inside "$1" ;;
   firewall) firewall add ;;
