@@ -9,8 +9,8 @@ flags=(ru --quiet)
 [ "$how" = docker ] || flags+=(--native)
 python3 -m http.server 8099 --bind 127.0.0.1 --directory dist >/dev/null 2>&1 &
 trap 'kill %1' EXIT
-export P2CALL_MEDIA_FROM=http://127.0.0.1:8099
-install() { sudo -E sh dist/install.sh "${flags[@]}"; }
+from=http://127.0.0.1:8099
+install() { sudo env P2CALL_MEDIA_FROM="$from" sh dist/install.sh "${flags[@]}"; }
 
 say() { echo; echo "== $*"; }
 login() { sudo p2call-media status | grep -oE 'turn:[^@]+' | head -1 | cut -d: -f2-; }
