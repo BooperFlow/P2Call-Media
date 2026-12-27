@@ -53,8 +53,6 @@ button:disabled { opacity: .55; cursor: default; }
 :focus-visible { outline: 3px solid var(--mint); outline-offset: 2px; }
 .verdict { display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; align-items: center; padding: 8px 0 28px; }
 .power { grid-column: 1 / -1; background: var(--panel); border-radius: 14px; padding: 12px 16px; margin-bottom: 12px; font-size: 1.1rem; }
-.cast { background: var(--panel); border-left: 4px solid var(--mint); border-radius: 10px; padding: 12px 16px; margin-top: 12px; }
-.verdict .cast { grid-column: 1 / -1; max-width: none; }
 .verdict h2 { font-size: 1.5rem; line-height: 1.25; text-wrap: balance; }
 .verdict p { grid-column: 2; max-width: 60ch; }
 .verdict .row { grid-column: 2; margin-top: 12px; }
@@ -65,6 +63,8 @@ button:disabled { opacity: .55; cursor: default; }
 @keyframes wait { to { opacity: .3; } }
 .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .block { border-top: 1px solid var(--line); padding: 24px 0; display: grid; gap: 16px; }
+.guests li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 16px; }
+.guests small { font-variant-numeric: tabular-nums; }
 .head { display: flex; align-items: center; gap: 12px; }
 .head h2 { flex: 1; }
 .link { background: var(--panel); border-radius: 14px; padding: 16px; display: grid; gap: 12px; }

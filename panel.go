@@ -188,6 +188,7 @@ type State struct {
 	DuckReady bool       `json:"duck_ready"`
 	Silent    bool       `json:"silent"`
 	Casts     []CastView `json:"casts"`
+	Calls     []CallView `json:"calls"`
 	Log       []Entry    `json:"log"`
 }
 
@@ -218,7 +219,7 @@ func (a *App) state() State {
 		Address: conf.Address, Port: conf.Port, Min: conf.Min, Max: conf.Max, SpanMin: low, SpanMax: high,
 		Router: conf.Router, LimitGB: conf.LimitGB, Refused: a.node.refused.Load(),
 		DuckName: conf.DuckName, DuckReady: conf.DuckToken != "", Log: a.log.list(),
-		Silent: conf.Silent, Casts: []CastView{},
+		Silent: conf.Silent, Casts: []CastView{}, Calls: a.node.calls(),
 	}
 	if door := a.node.door(); door != nil {
 		state.Casts = door.air.view()

@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -92,6 +93,55 @@ func status(dir string, args []string) error {
 	return nil
 }
 
+// who печатает, кто сейчас подключён.
+func who(dir string, args []string) error {
+	p, err := call(dir, language(args))
+	if err != nil {
+		return err
+	}
+	state, err := p.ask("/api/state", nil)
+	if err != nil {
+		return err
+	}
+	p.guests(os.Stdout, &state)
+	return nil
+}
+
+func (p *phone) guests(to io.Writer, state *State) {
+	names := map[string]string{}
+	for _, link := range state.Links {
+		names[link.ID] = cmp.Or(link.Name, p.say("link_main"))
+	}
+	place := func(home bool) string { return p.say(map[bool]string{true: "from_home", false: "from_away"}[home]) }
+	speed := func(mbit float64) string {
+		if mbit == 0 {
+			return ""
+		}
+		return fmt.Sprintf(" · %.1f Mbit/s", mbit)
+	}
+	ago := func(since time.Time) string {
+		minutes := int(time.Since(since).Minutes())
+		if minutes < 60 {
+			return fmt.Sprintf("%d %s", minutes, p.say("minutes"))
+		}
+		return fmt.Sprintf("%d %s %d %s", minutes/60, p.say("hours"), minutes%60, p.say("minutes"))
+	}
+	fmt.Fprintf(to, "\n  %s\n", p.say("guests"))
+	if len(state.Casts)+len(state.Calls) == 0 {
+		fmt.Fprintf(to, "    %s\n", p.say("nobody"))
+	}
+	for _, one := range state.Casts {
+		fmt.Fprintf(to, "    ▶ %s · %s · %s%s · %s\n", p.say("guest_cast"), names[one.Link], place(one.Home), speed(one.Mbit), ago(one.Since))
+		for i, seat := range one.People {
+			fmt.Fprintf(to, "        %s %d · %s · %s\n", p.say("guest_viewer"), i+1, place(seat.Home), ago(seat.Since))
+		}
+	}
+	for _, one := range state.Calls {
+		fmt.Fprintf(to, "    ● %s · %s · %s%s · %s\n", p.say("guest_call"), names[one.Link], place(one.Home), speed(one.Mbit), ago(one.Since))
+	}
+	fmt.Fprintf(to, "\n  %s\n\n", p.say("guests_note"))
+}
+
 func (p *phone) show(to io.Writer, state *State) {
 	fmt.Fprintln(to)
 	if !state.Running {
@@ -168,7 +218,7 @@ func menu(dir string, args []string) error {
 		default:
 			p.show(os.Stdout, &state)
 		}
-		for i, item := range []string{"menu_check", "menu_new", "menu_renew", "menu_drop", "menu_code", "menu_address", "menu_router", "menu_limit", "menu_log", "menu_power"} {
+		for i, item := range []string{"menu_check", "menu_new", "menu_renew", "menu_drop", "menu_code", "menu_address", "menu_router", "menu_limit", "menu_log", "menu_power", "menu_guests"} {
 			fmt.Printf("  %d. %s\n", i+1, p.say(item))
 		}
 		fmt.Printf("  0. %s\n\n", p.say("menu_exit"))
@@ -216,6 +266,11 @@ func menu(dir string, args []string) error {
 			next, err = p.ask("/api/settings", map[string]int{"limit_gb": limit})
 		case "10":
 			next, err = p.ask("/api/power", map[string]bool{"on": !state.Running})
+		case "11":
+			if next, err = p.ask("/api/state", nil); err == nil {
+				p.guests(os.Stdout, &next)
+				read(p.say("enter"))
+			}
 		case "9":
 			for _, entry := range state.Log {
 				fmt.Printf("  %s  %s %s\n", entry.At.Local().Format("02.01 15:04"), p.say(entry.Key), entry.More)

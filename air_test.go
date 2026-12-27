@@ -137,7 +137,7 @@ func TestStreamIsHandedToEveryViewer(t *testing.T) {
 		t.Fatal("повтора нет:", again)
 	}
 
-	if casts := node.door().air.view(); len(casts) != 1 || casts[0].Viewers != 3 {
+	if casts := node.door().air.view(); len(casts) != 1 || casts[0].Viewers != 3 || len(casts[0].People) != 3 || casts[0].People[0].Since.IsZero() || casts[0].Since.IsZero() {
 		t.Fatal(casts)
 	}
 	node.door().air.settleAll()

@@ -1,8 +1,11 @@
 package main
 
 import (
+	"encoding/json"
 	"net"
 	"net/netip"
+	"regexp"
+	"strings"
 	"testing"
 	"time"
 
@@ -105,6 +108,16 @@ func TestTwoPeopleTalkThroughTheServer(t *testing.T) {
 	}
 	if node.store.get().Links[0].Month == 0 {
 		t.Fatal("трафик не посчитан")
+	}
+
+	// Оба видны владельцу сервера, но без адресов.
+	calls := node.calls()
+	if len(calls) != 2 || calls[0].Link != link.ID || time.Since(calls[0].Since) > time.Minute {
+		t.Fatal("подключения показаны неверно:", calls)
+	}
+	shown, _ := json.Marshal(calls)
+	if at := one.LocalAddr().(*net.UDPAddr); regexp.MustCompile(`\d+\.\d+\.\d+\.\d+`).Match(shown) || strings.Contains(string(shown), at.IP.String()) {
+		t.Fatal("в списке подключений виден адрес:", string(shown))
 	}
 
 	// Отозванная ссылка перестаёт работать сразу, даже посреди разговора.

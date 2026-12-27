@@ -46,6 +46,8 @@ func main() {
 		err = menu(dataDir(), args)
 	case "status":
 		err = status(dataDir(), args)
+	case "who":
+		err = who(dataDir(), args)
 	case "health":
 		err = health(dataDir())
 	case "panel":

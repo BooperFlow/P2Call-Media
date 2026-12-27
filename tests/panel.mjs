@@ -165,6 +165,22 @@ try {
     await until(`!document.body.innerText.includes("Сервер выключен")`);
     assert.equal((await config()).off, false);
   });
+  await test("видно, кто сейчас подключён", async () => {
+    await has("Сейчас подключены");
+    await has("Никого");
+    const [link] = (await config()).links;
+    const since = new Date(Date.now() - 65 * 60000).toISOString();
+    const calls = [{ link: link.id, home: true, since, mbit: 0.1 }];
+    const casts = [{ link: link.id, home: false, since, mbit: 6.2, viewers: 2, people: [{ home: true, since }, { home: false, since }] }];
+    await run(`void (() => { const real = window.fetch; window.fetch = async (...ask) => { const got = await real(...ask); if (!String(ask[0]).includes("state")) return got; return new Response(JSON.stringify({ ...await got.json(), ...${JSON.stringify({ calls, casts })} }), { status: got.status }); }; })()`);
+    await has("Стрим · Основная ссылка");
+    await has("Зритель 2");
+    await has("домашняя сеть · 1 ч 5 мин");
+    await has("из интернета · 6.2");
+    await shot("guests");
+    await send("browsingContext.setViewport", { context, viewport: { width: 360, height: 740 } });
+    await shot("guests-phone");
+  });
   await test("телефон", async () => {
     await go(page, [360, 740]);
     await has("Настройки");
@@ -177,10 +193,12 @@ try {
     await click("Русский");
   });
   await test("меню в терминале", async () => {
-    const said = execFileSync(program, ["menu", "ru"], { env: server.env, input: "2\nПапа\n9\n\n10\n10\n0\n", encoding: "utf8" });
+    const said = execFileSync(program, ["menu", "ru"], { env: server.env, input: "2\nПапа\n9\n\n10\n10\n11\n\n0\n", encoding: "utf8" });
     assert.match(said, /Папа/);
     assert.match(said, /Сервер запущен/);
     assert.match(said, /○ Сервер выключен/);
+    assert.match(said, /Сейчас подключены\s+Никого/);
+    assert.match(execFileSync(program, ["who", "ru"], { env: server.env, encoding: "utf8" }), /Никого/);
     assert.equal((await config()).links[1].name, "Папа");
   });
 

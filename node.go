@@ -93,6 +93,7 @@ func (n *Node) start() error {
 			return true
 		},
 		EventHandler: turn.EventHandler{
+			OnAllocationCreated: func(from, _ net.Addr, _, _, _ string, relayed net.Addr, _ int) { n.met(from, relayed) },
 			OnAuth: func(_, _ net.Addr, _, user, _, _ string, good bool) {
 				if !good && user != "" {
 					n.refuse()
@@ -169,6 +170,21 @@ func (n *Node) all() []*relay {
 		list = append(list, one)
 	}
 	return list
+}
+
+// met запоминает, чьё устройство получило порт.
+func (n *Node) met(from, relayed net.Addr) {
+	who, ok := from.(*net.UDPAddr)
+	port, good := relayed.(*net.UDPAddr)
+	if !ok || !good {
+		return
+	}
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	if one := n.relays[port.Port]; one != nil {
+		at := who.AddrPort()
+		one.at.Store(&at)
+	}
 }
 
 func (n *Node) active() map[string]int {
@@ -268,7 +284,8 @@ func (n *Node) AllocatePacketConn(ask turn.AllocateListenerConfig) (net.PacketCo
 		}
 		_ = conn.SetReadBuffer(1 << 20)
 		_ = conn.SetWriteBuffer(1 << 20)
-		one := &relay{UDPConn: conn, node: n, link: ask.UserID, port: port}
+		now := time.Now()
+		one := &relay{UDPConn: conn, node: n, link: ask.UserID, port: port, since: now, pace: pace{when: now}}
 		n.mu.Lock()
 		n.relays[port] = one
 		n.mu.Unlock()
@@ -286,6 +303,37 @@ type relay struct {
 	port  int
 	bytes atomic.Uint64
 	once  sync.Once
+
+	// Для списка подключений: кто это, давно ли и сколько прошло всего.
+	at    atomic.Pointer[netip.AddrPort]
+	since time.Time
+	total atomic.Uint64
+	pace  pace
+}
+
+// pace считает скорость между двумя взглядами на счётчик.
+type pace struct {
+	mu   sync.Mutex
+	was  uint64
+	when time.Time
+	last float64
+}
+
+// rate — бит в секунду в обе стороны.
+func (p *pace) rate(total uint64, now time.Time) float64 {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if passed := now.Sub(p.when); passed >= time.Second {
+		p.last = float64(total-p.was) * 8 / passed.Seconds()
+		p.was, p.when = total, now
+	}
+	return p.last
+}
+
+// add учитывает пакет: сервер его и получил, и отдал.
+func (r *relay) add(size int) {
+	r.bytes.Add(2 * uint64(size))
+	r.total.Add(uint64(size))
 }
 
 func (r *relay) Close() error {
@@ -335,7 +383,7 @@ func (r *relay) WriteTo(data []byte, to net.Addr) (int, error) {
 			return len(data), nil
 		}
 	}
-	r.bytes.Add(2 * uint64(len(data)))
+	r.add(len(data))
 	return r.UDPConn.WriteToUDPAddrPort(data, at)
 }
 
@@ -353,7 +401,7 @@ func (r *relay) ReadFrom(data []byte) (int, net.Addr, error) {
 			}
 			from = netip.AddrPortFrom(*external, from.Port())
 		}
-		r.bytes.Add(2 * uint64(size))
+		r.add(size)
 		return size, net.UDPAddrFromAddrPort(from), nil
 	}
 }

@@ -63,6 +63,7 @@ type token [8]byte
 
 type viewer struct {
 	session token
+	since   time.Time
 	at      netip.AddrPort
 	seen    time.Time
 	// Сколько ещё можно повторить ему сейчас: иначе один зритель забрал бы весь канал.
@@ -86,6 +87,7 @@ type cast struct {
 	at      netip.AddrPort
 	seen    time.Time
 	viewers map[token]*viewer
+	since   time.Time
 
 	tail    []kept
 	started bool
@@ -238,7 +240,7 @@ func (a *Air) open(data []byte, at netip.AddrPort, now time.Time) {
 				a.refuse(nonce, refusedFull, at)
 				return
 			}
-			one = &cast{link: link.ID, group: group, viewers: map[token]*viewer{}, gaps: map[uint32]*gap{}, tail: make([]kept, airTail)}
+			one = &cast{link: link.ID, group: group, since: now, viewers: map[token]*viewer{}, gaps: map[uint32]*gap{}, tail: make([]kept, airTail)}
 			a.casts[group] = one
 			a.node.log.add("log_cast", link.Name)
 		}
@@ -288,7 +290,7 @@ func (a *Air) join(data []byte, at netip.AddrPort, now time.Time) {
 			a.refuse(nonce, refusedFull, at)
 			return
 		}
-		who = &viewer{session: newToken(), at: at, credit: airBurst}
+		who = &viewer{session: newToken(), since: now, at: at, credit: airBurst}
 		one.viewers[who.session] = who
 		a.people[who.session] = one
 		// Начать смотреть можно только с полного кадра.
@@ -513,21 +515,4 @@ func (a *Air) settleAll() {
 	for _, one := range a.casts {
 		a.settle(one)
 	}
-}
-
-// CastView — идущий стрим на экране.
-type CastView struct {
-	Link    string  `json:"link"`
-	Viewers int     `json:"viewers"`
-	Mbit    float64 `json:"mbit"`
-}
-
-func (a *Air) view() []CastView {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	list := []CastView{}
-	for _, one := range a.casts {
-		list = append(list, CastView{one.link, len(one.viewers), float64(int(one.rate/1e5)) / 10})
-	}
-	return list
 }

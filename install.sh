@@ -220,7 +220,7 @@ case "${1:-menu}" in
     firewall_was=$(inside ports </dev/null || true)
     inside menu "$LANGUAGE_SET"
     [ "$firewall_was" = "$(inside ports </dev/null || true)" ] || firewall add ;;
-  status|on|off) inside "$1" "$LANGUAGE_SET" ;;
+  status|who|on|off) inside "$1" "$LANGUAGE_SET" ;;
   panel|ports|health|version) inside "$1" ;;
   firewall) firewall add ;;
   restart) if [ "$HOW" = docker ]; then docker restart "$NAME" >/dev/null; else systemctl restart "$NAME"; fi ;;
@@ -250,8 +250,8 @@ case "${1:-menu}" in
     rm -rf "$DATA" /usr/local/lib/p2call-media /usr/local/bin/p2call-media
     tell 'Сервер убран.' 'The server was uninstalled.' ;;
   *)
-    tell 'p2call-media — меню; ещё: status, on, off, restart, logs, firewall, update, remove' \
-      'p2call-media opens the menu; also: status, on, off, restart, logs, firewall, update, remove' ;;
+    tell 'p2call-media — меню; ещё: status, who, on, off, restart, logs, firewall, update, remove' \
+      'p2call-media opens the menu; also: status, who, on, off, restart, logs, firewall, update, remove' ;;
 esac
 END
 sed "s/@HOW@/$how/; s/@LANG@/$lang/" "$work/command" >"$work/command.ready"

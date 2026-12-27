@@ -667,6 +667,62 @@
   "ru": "Держите телефон на зарядке и в Wi-Fi. В мобильной сети до него достучатся не все, а трафик быстро кончится.",
   "en": "Keep the phone charging and on Wi-Fi. On mobile data not everyone will reach it, and the data runs out fast."
  },
+ "guests": {
+  "ru": "Сейчас подключены",
+  "en": "Connected now"
+ },
+ "guests_note": {
+  "ru": "Здесь только те, кто идёт через сервер: напрямую соединённых он не видит. IP-адреса не показываются.",
+  "en": "Only those who go through the server are listed: it does not see direct connections. IP addresses are not shown."
+ },
+ "nobody": {
+  "ru": "Никого",
+  "en": "Nobody"
+ },
+ "guest_cast": {
+  "ru": "Стрим",
+  "en": "Stream"
+ },
+ "guest_streamer": {
+  "ru": "Стример",
+  "en": "Streamer"
+ },
+ "guest_viewer": {
+  "ru": "Зритель",
+  "en": "Viewer"
+ },
+ "no_viewers": {
+  "ru": "Зрителей пока нет",
+  "en": "No viewers yet"
+ },
+ "guest_call": {
+  "ru": "Звонок или сообщения",
+  "en": "Call or messages"
+ },
+ "guest_calls": {
+  "ru": "Звонки, сообщения и файлы",
+  "en": "Calls, messages and files"
+ },
+ "from_home": {
+  "ru": "домашняя сеть",
+  "en": "home network"
+ },
+ "from_away": {
+  "ru": "из интернета",
+  "en": "from the internet"
+ },
+ "minutes": {
+  "ru": "мин",
+  "en": "min"
+ },
+ "hours": {
+  "ru": "ч",
+  "en": "h"
+ },
+ "menu_guests": {
+  "ru": "Кто сейчас подключён",
+  "en": "Who is connected now"
+ },
  "refused": {
   "ru": "Неверных входов",
   "en": "Refused sign-ins"

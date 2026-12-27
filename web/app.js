@@ -104,7 +104,26 @@ function verdict() {
     h("div.row", null,
       state.running && h("button", { type: "button", disabled: checking, onclick: check }, checking ? t("checking") : t("check")),
       /^(router|p2p)/.test(known) && !state.router && button(t("router"), () => { checking = true; draw(); act("settings", { router: true }).then(() => { checking = false; draw(); }); }, known === "p2p" ? "" : "main")),
-    state.casts.map((one) => h("p.cast", null, `${t("cast")}: ${one.viewers} · ${one.mbit} ${t("mbit")}`)));
+  );
+}
+
+/** Кто сейчас идёт через сервер. */
+function guests() {
+  if (!state.running) return null;
+  const name = (id) => state.links.find((one) => one.id === id)?.name || t("link_main");
+  const ago = (since) => {
+    const minutes = Math.max(0, Math.floor((Date.now() - new Date(since)) / 60000));
+    return minutes < 60 ? `${minutes} ${t("minutes")}` : `${Math.floor(minutes / 60)} ${t("hours")} ${minutes % 60} ${t("minutes")}`;
+  };
+  const row = (who, one, speed) => h("li", null, h("span", null, who),
+    h("small", null, [t(one.home ? "from_home" : "from_away"), speed > 0 && `${speed} ${t("mbit")}`, ago(one.since)].filter(Boolean).join(" · ")));
+  return h("section.block.guests", null, h("h2", null, t("guests")),
+    h("p.soft", null, t("guests_note")),
+    state.casts.map((one) => h("article.link", null, h("h3", null, `${t("guest_cast")} · ${name(one.link)}`),
+      h("ul", null, row(t("guest_streamer"), one, one.mbit),
+        one.people.length ? one.people.map((seat, i) => row(`${t("guest_viewer")} ${i + 1}`, seat)) : h("li", null, h("span.soft", null, t("no_viewers")))))),
+    state.calls.length > 0 && h("article.link", null, h("h3", null, t("guest_calls")), h("ul", null, state.calls.map((one) => row(name(one.link), one, one.mbit)))),
+    state.casts.length + state.calls.length === 0 && h("p", null, t("nobody")));
 }
 
 async function check() {
@@ -265,7 +284,9 @@ function draw(force = false) {
   if (view.ended) return page.replaceChildren(...shell(h("p", null, t("quitted"))));
   if (locked) return page.replaceChildren(...shell(h("section.verdict", null, h("span.lamp.off"), h("h2", null, t("locked")), h("p.soft", null, t("locked_note")))));
   if (!state) return page.replaceChildren(...shell(h("p.soft", null, lost ? t("lost") : "…")));
-  const now = JSON.stringify([state, view, checking, lost, lang]);
+  // Пока кто-то подключён, раз в минуту меняется и время его разговора.
+  const minute = state.casts.length + state.calls.length > 0 && Math.floor(Date.now() / 60000);
+  const now = JSON.stringify([state, view, checking, lost, lang, minute]);
   if (!force && now === last) return;
   const typing = page.contains(document.activeElement) && document.activeElement.matches("input");
   const job = state.desk?.job;
@@ -285,6 +306,7 @@ function draw(force = false) {
     state.desk && !state.desk.local && h("h2.lead", null, t("desk_title")),
     state.desk && !state.desk.local ? h("section.block", null, h("h2", null, t("desk_here")), h("p.soft", null, t("desk_here_note")), h("div", null, button(t("turn_on"), () => act("power", { on: true }), "main"))) : verdict(),
     window.Phone && h("p.soft.after", null, t("phone_note")),
+    guests(),
     on && links(),
     state.desk && desk(),
     on && settings(),
