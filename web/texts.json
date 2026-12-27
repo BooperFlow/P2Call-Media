@@ -1,0 +1,674 @@
+{
+ "verdict_wait": {
+  "ru": "Проверяем, видно ли сервер из интернета…",
+  "en": "Checking whether the internet can reach the server…"
+ },
+ "verdict_ok": {
+  "ru": "Сервер работает и виден из интернета",
+  "en": "The server works and the internet can reach it"
+ },
+ "verdict_off": {
+  "ru": "Сервер выключен",
+  "en": "The server is off"
+ },
+ "verdict_offline": {
+  "ru": "Нет интернета",
+  "en": "No internet"
+ },
+ "verdict_unknown": {
+  "ru": "Сервер работает, но проверить порты снаружи не вышло",
+  "en": "The server works, but the outside check gave no answer"
+ },
+ "verdict_name": {
+  "ru": "Имя сервера ведёт не сюда",
+  "en": "The server name points somewhere else"
+ },
+ "verdict_host": {
+  "ru": "Сервер работает, но из интернета его не видно",
+  "en": "The server works, but the internet cannot reach it"
+ },
+ "verdict_cloud": {
+  "ru": "Сервер работает, но из интернета его не видно",
+  "en": "The server works, but the internet cannot reach it"
+ },
+ "verdict_router": {
+  "ru": "Сервер работает, но роутер не пускает к нему из интернета",
+  "en": "The server works, but the router blocks the internet"
+ },
+ "verdict_router_refused": {
+  "ru": "Роутер не дал открыть порты",
+  "en": "The router refused to open the ports"
+ },
+ "verdict_p2p": {
+  "ru": "Сервер работает, подключаются к нему напрямую",
+  "en": "The server works, people connect to it directly"
+ },
+ "verdict_provider": {
+  "ru": "Провайдер не даёт вашему дому отдельный адрес",
+  "en": "Your provider does not give your home its own address"
+ },
+ "hint_ok": {
+  "ru": "Скопируйте ссылку и вставьте её в P2Call.",
+  "en": "Copy the link and paste it into P2Call."
+ },
+ "hint_offline": {
+  "ru": "Проверьте подключение. Как только интернет появится, сервер продолжит сам.",
+  "en": "Check the connection. The server will continue by itself once it is back."
+ },
+ "hint_unknown": {
+  "ru": "Попробуйте ещё раз через пять минут или просто позвоните кому-нибудь через сервер.",
+  "en": "Try again in five minutes, or just call someone through the server."
+ },
+ "hint_name": {
+  "ru": "Проверьте имя в настройках. Новое имя расходится по интернету до нескольких часов.",
+  "en": "Check the name in the settings. A new name can take a few hours to spread."
+ },
+ "hint_host": {
+  "ru": "Откройте в панели хостинга UDP-порты {port} и {min}–{max}. Обычно это раздел «Firewall» или «Сеть».",
+  "en": "Open UDP ports {port} and {min}–{max} in your hosting panel, usually under “Firewall” or “Network”."
+ },
+ "hint_cloud": {
+  "ru": "Откройте UDP-порты {port} и {min}–{max}: на VPS — в панели хостинга, дома — на роутере, для адреса {local}.",
+  "en": "Open UDP ports {port} and {min}–{max}: in the hosting panel for a VPS, or on the router for address {local} at home."
+ },
+ "hint_router": {
+  "ru": "Включите в настройках «Открыть порты на роутере». Не поможет — откройте на роутере UDP-порты {port} и {min}–{max} для адреса {local}. В домашней сети сервер работает и так.",
+  "en": "Turn on “Open ports on the router” in the settings. If that does not help, forward UDP ports {port} and {min}–{max} to {local} on the router. Inside your home network the server already works."
+ },
+ "hint_router_refused": {
+  "ru": "Включите UPnP в настройках роутера или откройте на нём UDP-порты {port} и {min}–{max} для адреса {local}. В домашней сети сервер работает и так.",
+  "en": "Turn on UPnP on the router, or forward UDP ports {port} and {min}–{max} to {local} there. Inside your home network the server already works."
+ },
+ "hint_p2p": {
+  "ru": "Открывать порты на роутере не обязательно: сервер сам пробивает дорогу каждому, у кого есть ссылка или кому показывают стрим. Нужен P2Call 0.15 или новее. Для старых версий и строгих сетей, например мобильных, порты лучше открыть.",
+  "en": "There is no need to open ports on the router: the server makes its own way to everyone who has a link or watches a stream. This needs P2Call 0.15 or newer. For older versions and strict networks such as mobile ones it is better to open the ports."
+ },
+ "hint_provider": {
+  "ru": "Попросите у провайдера «белый» IP-адрес или поставьте сервер на VPS. В домашней сети сервер работает и так.",
+  "en": "Ask your provider for a public IP address, or put the server on a VPS. Inside your home network the server already works."
+ },
+ "link_main": {
+  "ru": "Основная ссылка",
+  "en": "Main link"
+ },
+ "link_wait": {
+  "ru": "Ссылка появится, когда сервер узнает свой адрес.",
+  "en": "The link will appear once the server knows its address."
+ },
+ "link_home": {
+  "ru": "Для устройств в этой же сети",
+  "en": "For devices in the same network"
+ },
+ "where_paste": {
+  "ru": "Куда вставить: P2Call → Настройки → Аккаунты → база → Медиасервер.",
+  "en": "Where to paste: P2Call → Settings → Accounts → server → Media server."
+ },
+ "newer": {
+  "ru": "Есть новая версия",
+  "en": "A new version is out:"
+ },
+ "not_running": {
+  "ru": "Сервер не запущен.",
+  "en": "The server is not running."
+ },
+ "port_busy": {
+  "ru": "Порт уже занят другой программой. Выберите другой.",
+  "en": "Another program already uses this port. Choose a different one."
+ },
+ "bad_address": {
+  "ru": "Не похоже на имя или адрес сервера.",
+  "en": "This does not look like a server name or address."
+ },
+ "bad_ports": {
+  "ru": "Порты — числа от 1024 до 65535. В диапазоне нужно хотя бы 10 портов, и основной порт в него не входит.",
+  "en": "Ports are numbers from 1024 to 65535. The range needs at least 10 ports and cannot include the main port."
+ },
+ "bad_limit": {
+  "ru": "Лимит — целое число гигабайт. 0 — без лимита.",
+  "en": "The limit is a whole number of gigabytes. 0 means no limit."
+ },
+ "bad_duck": {
+  "ru": "Нужны и имя, и ключ с сайта duckdns.org.",
+  "en": "Both the name and the token from duckdns.org are needed."
+ },
+ "bad_name": {
+  "ru": "Название слишком длинное: не больше 40 знаков.",
+  "en": "The name is too long: 40 characters at most."
+ },
+ "many_links": {
+  "ru": "Ссылок уже 200. Удалите ненужные.",
+  "en": "There are already 200 links. Delete some."
+ },
+ "no_link": {
+  "ru": "Этой ссылки уже нет.",
+  "en": "This link is already gone."
+ },
+ "bad_login": {
+  "ru": "Нужны адрес, имя пользователя и пароль или ключ.",
+  "en": "Address, user name and a password or key are needed."
+ },
+ "bad_key": {
+  "ru": "Ключ не читается. Проверьте файл и пароль от него.",
+  "en": "The key cannot be read. Check the file and its passphrase."
+ },
+ "busy": {
+  "ru": "Подождите: прошлое действие ещё не закончилось.",
+  "en": "Please wait, the previous action is still running."
+ },
+ "wrong_login": {
+  "ru": "Имя пользователя или пароль не подошли.",
+  "en": "The user name or password was not accepted."
+ },
+ "no_ssh": {
+  "ru": "Компьютер не отвечает по SSH. Проверьте адрес и порт и включён ли он.",
+  "en": "The computer does not answer over SSH. Check its address and port and whether it is on."
+ },
+ "other_host": {
+  "ru": "Это уже не тот компьютер, что раньше: у него другой отпечаток. Если вы переустанавливали систему, уберите его из списка и добавьте снова. Если нет — не вводите пароль.",
+  "en": "This is not the same computer as before: its fingerprint is different. If you reinstalled the system, remove it from the list and add it again. If not, do not enter the password."
+ },
+ "not_linux": {
+  "ru": "На том компьютере не Linux.",
+  "en": "That computer does not run Linux."
+ },
+ "no_sudo": {
+  "ru": "Нужны права администратора: войдите как root или как пользователь, которому разрешён sudo.",
+  "en": "Administrator rights are needed: sign in as root or as a user allowed to use sudo."
+ },
+ "no_panel": {
+  "ru": "Сервер стоит, но не отвечает. Попробуйте «Обновить».",
+  "en": "The server is installed but does not answer. Try “Update”."
+ },
+ "no_download": {
+  "ru": "Не удалось скачать установщик с GitHub.",
+  "en": "Could not download the installer from GitHub."
+ },
+ "failed": {
+  "ru": "Не получилось",
+  "en": "That did not work"
+ },
+ "step_enter": {
+  "ru": "Подключаемся…",
+  "en": "Connecting…"
+ },
+ "step_fetch": {
+  "ru": "Скачиваем установщик…",
+  "en": "Downloading the installer…"
+ },
+ "step_install": {
+  "ru": "Ставим сервер. Это займёт пару минут…",
+  "en": "Installing the server. This takes a couple of minutes…"
+ },
+ "step_panel": {
+  "ru": "Открываем настройки…",
+  "en": "Opening the settings…"
+ },
+ "log_started": {
+  "ru": "Сервер запущен",
+  "en": "Server started"
+ },
+ "log_stopped": {
+  "ru": "Сервер остановлен",
+  "en": "Server stopped"
+ },
+ "log_failed": {
+  "ru": "Сервер не запустился: порт занят",
+  "en": "Server did not start: the port is busy"
+ },
+ "log_refused": {
+  "ru": "Кто-то пришёл с неверной или отозванной ссылкой",
+  "en": "Someone came with a wrong or revoked link"
+ },
+ "log_limit": {
+  "ru": "Месячный лимит трафика вышел",
+  "en": "The monthly traffic limit is used up"
+ },
+ "log_full": {
+  "ru": "Заняты все порты: расширьте диапазон в настройках",
+  "en": "All ports are busy: widen the range in the settings"
+ },
+ "log_address": {
+  "ru": "Внешний адрес:",
+  "en": "External address:"
+ },
+ "log_disk": {
+  "ru": "Настройки не записались на диск:",
+  "en": "Settings were not saved to disk:"
+ },
+ "log_router_yes": {
+  "ru": "Роутер открыл порты",
+  "en": "The router opened the ports"
+ },
+ "log_router_no": {
+  "ru": "Роутер не открыл порты:",
+  "en": "The router did not open the ports:"
+ },
+ "log_duck_yes": {
+  "ru": "Новый адрес записан за именем",
+  "en": "The new address is assigned to"
+ },
+ "log_duck_no": {
+  "ru": "DuckDNS не принял новый адрес: проверьте имя и ключ",
+  "en": "DuckDNS did not accept the new address: check the name and token"
+ },
+ "checking": {
+  "ru": "Проверяем, это займёт до 15 секунд…",
+  "en": "Checking, this takes up to 15 seconds…"
+ },
+ "menu_check": {
+  "ru": "Проверить ещё раз",
+  "en": "Check again"
+ },
+ "menu_new": {
+  "ru": "Новая ссылка",
+  "en": "New link"
+ },
+ "menu_renew": {
+  "ru": "Сменить пароль в ссылке",
+  "en": "Change the password in a link"
+ },
+ "menu_drop": {
+  "ru": "Удалить ссылку",
+  "en": "Delete a link"
+ },
+ "menu_code": {
+  "ru": "Показать QR-код",
+  "en": "Show a QR code"
+ },
+ "menu_address": {
+  "ru": "Имя сервера",
+  "en": "Server name"
+ },
+ "menu_router": {
+  "ru": "Открыть порты на роутере: включить или выключить",
+  "en": "Open ports on the router: turn on or off"
+ },
+ "menu_limit": {
+  "ru": "Лимит трафика на месяц",
+  "en": "Monthly traffic limit"
+ },
+ "menu_log": {
+  "ru": "Журнал",
+  "en": "Log"
+ },
+ "menu_exit": {
+  "ru": "Выйти",
+  "en": "Exit"
+ },
+ "menu_choose": {
+  "ru": "Что сделать",
+  "en": "What to do"
+ },
+ "ask_name": {
+  "ru": "Для кого ссылка",
+  "en": "Who is the link for"
+ },
+ "ask_which": {
+  "ru": "Номер ссылки",
+  "en": "Link number"
+ },
+ "ask_address": {
+  "ru": "Имя или адрес (пусто — узнать самому)",
+  "en": "Name or address (empty: detect)"
+ },
+ "ask_limit": {
+  "ru": "Гигабайт в месяц (0 — без лимита)",
+  "en": "Gigabytes per month (0: no limit)"
+ },
+ "enter": {
+  "ru": "Нажмите Enter",
+  "en": "Press Enter"
+ },
+ "title": {
+  "ru": "Медиасервер P2Call",
+  "en": "P2Call media server"
+ },
+ "check": {
+  "ru": "Проверить",
+  "en": "Check"
+ },
+ "copy": {
+  "ru": "Скопировать",
+  "en": "Copy"
+ },
+ "copied": {
+  "ru": "Скопировано",
+  "en": "Copied"
+ },
+ "share": {
+  "ru": "Отправить",
+  "en": "Share"
+ },
+ "code": {
+  "ru": "QR-код",
+  "en": "QR code"
+ },
+ "links": {
+  "ru": "Ссылки",
+  "en": "Links"
+ },
+ "links_note": {
+  "ru": "Дайте каждому свою ссылку: тогда её можно отозвать, не трогая остальных.",
+  "en": "Give everyone their own link, so that you can revoke one without touching the rest."
+ },
+ "new_link": {
+  "ru": "Новая ссылка",
+  "en": "New link"
+ },
+ "create": {
+  "ru": "Создать",
+  "en": "Create"
+ },
+ "cancel": {
+  "ru": "Отмена",
+  "en": "Cancel"
+ },
+ "renew": {
+  "ru": "Сменить пароль",
+  "en": "Change password"
+ },
+ "drop": {
+  "ru": "Удалить",
+  "en": "Delete"
+ },
+ "rename": {
+  "ru": "Переименовать",
+  "en": "Rename"
+ },
+ "save": {
+  "ru": "Сохранить",
+  "en": "Save"
+ },
+ "sure_renew": {
+  "ru": "Прежняя ссылка перестанет работать у всех, у кого она есть. Сменить пароль?",
+  "en": "The old link will stop working for everyone who has it. Change the password?"
+ },
+ "sure_drop": {
+  "ru": "Ссылка перестанет работать, а разговоры по ней прервутся. Удалить?",
+  "en": "The link will stop working and calls through it will drop. Delete it?"
+ },
+ "now": {
+  "ru": "сейчас соединений",
+  "en": "connections now"
+ },
+ "month": {
+  "ru": "за месяц",
+  "en": "this month"
+ },
+ "never": {
+  "ru": "ещё не пользовались",
+  "en": "not used yet"
+ },
+ "settings": {
+  "ru": "Настройки",
+  "en": "Settings"
+ },
+ "power": {
+  "ru": "Сервер",
+  "en": "Server"
+ },
+ "sure_off": {
+  "ru": "Сейчас через сервер идёт разговор или стрим, и он прервётся. Выключить?",
+  "en": "A call or a stream is going through the server now and will be interrupted. Turn it off?"
+ },
+ "cast": {
+  "ru": "Стрим идёт через этот сервер, зрителей",
+  "en": "A stream is going through this server, viewers"
+ },
+ "mbit": {
+  "ru": "Мбит/с",
+  "en": "Mbit/s"
+ },
+ "beacon": {
+  "ru": "Находить сервер без открытых портов и после смены адреса",
+  "en": "Find the server without open ports and after its address changes"
+ },
+ "beacon_note": {
+  "ru": "Домашний адрес время от времени меняется, а ссылки остаются прежними. Новый адрес и просьбы подключиться идут через публичные узлы в зашифрованном виде: прочитать их можно, только имея ссылку. Нужен P2Call 0.15 или новее.",
+  "en": "A home address changes from time to time while the links stay the same. The new address and requests to connect go through public nodes, encrypted so that only the owner of a link can read them. Needs P2Call 0.15 or newer."
+ },
+ "menu_power": {
+  "ru": "Включить или выключить сервер",
+  "en": "Turn the server on or off"
+ },
+ "log_cast": {
+  "ru": "Начался стрим через сервер",
+  "en": "A stream started through the server"
+ },
+ "log_beacon_yes": {
+  "ru": "Новый адрес записан, старые ссылки найдут сервер сами",
+  "en": "The new address is published, old links will find the server"
+ },
+ "log_beacon_no": {
+  "ru": "Новый адрес не удалось записать ни на один публичный узел, попробуем ещё раз",
+  "en": "Could not publish the new address to any public node, will try again"
+ },
+ "more": {
+  "ru": "Дополнительно",
+  "en": "More"
+ },
+ "address": {
+  "ru": "Имя сервера",
+  "en": "Server name"
+ },
+ "address_note": {
+  "ru": "Пусто — сервер узнаёт адрес сам. Впишите своё имя, если оно у вас есть.",
+  "en": "Leave empty to detect the address. Enter your own name if you have one."
+ },
+ "router": {
+  "ru": "Открыть порты на роутере",
+  "en": "Open ports on the router"
+ },
+ "router_note": {
+  "ru": "Для сервера дома. Сервер попросит роутер по UPnP пропускать к нему людей из интернета. Выключите — и порты закроются.",
+  "en": "For a server at home. The server asks the router over UPnP to let the internet reach it. Turn it off and the ports close."
+ },
+ "limit": {
+  "ru": "Лимит трафика, ГБ в месяц",
+  "en": "Traffic limit, GB per month"
+ },
+ "limit_note": {
+  "ru": "0 — без лимита. Пригодится на VPS с платным трафиком.",
+  "en": "0 means no limit. Useful on a VPS with paid traffic."
+ },
+ "duck": {
+  "ru": "Имя для меняющегося адреса",
+  "en": "A name for a changing address"
+ },
+ "duck_note": {
+  "ru": "Для старых версий P2Call и других программ. Заведите бесплатное имя на duckdns.org и впишите сюда: сервер сам будет сообщать туда новый адрес.",
+  "en": "For older P2Call versions and other apps. Get a free name at duckdns.org and enter it here: the server will report every new address there."
+ },
+ "duck_name": {
+  "ru": "Имя",
+  "en": "Name"
+ },
+ "duck_token": {
+  "ru": "Ключ (token)",
+  "en": "Token"
+ },
+ "ports": {
+  "ru": "Порты",
+  "en": "Ports"
+ },
+ "port_main": {
+  "ru": "Основной",
+  "en": "Main"
+ },
+ "port_from": {
+  "ru": "С",
+  "en": "From"
+ },
+ "port_to": {
+  "ru": "По",
+  "en": "To"
+ },
+ "ports_note": {
+  "ru": "После смены откройте новые порты в экране системы: на сервере с Linux это сделает команда p2call-media firewall.",
+  "en": "After a change, open the new ports in the system firewall: on a Linux server the command p2call-media firewall does it."
+ },
+ "log": {
+  "ru": "Журнал",
+  "en": "Log"
+ },
+ "desk_title": {
+  "ru": "Где будет работать сервер?",
+  "en": "Where will the server run?"
+ },
+ "desk_here": {
+  "ru": "На этом компьютере",
+  "en": "On this computer"
+ },
+ "desk_here_note": {
+  "ru": "Работает, пока компьютер включён и не спит.",
+  "en": "Works while the computer is on and awake."
+ },
+ "desk_there": {
+  "ru": "На другом компьютере или VPS",
+  "en": "On another computer or a VPS"
+ },
+ "desk_there_note": {
+  "ru": "Программа зайдёт туда по SSH и поставит всё сама. Нужен Linux.",
+  "en": "The program signs in over SSH and installs everything itself. Linux is needed."
+ },
+ "turn_on": {
+  "ru": "Включить",
+  "en": "Turn on"
+ },
+ "host": {
+  "ru": "Адрес",
+  "en": "Address"
+ },
+ "port": {
+  "ru": "Порт",
+  "en": "Port"
+ },
+ "user": {
+  "ru": "Пользователь",
+  "en": "User"
+ },
+ "password": {
+  "ru": "Пароль",
+  "en": "Password"
+ },
+ "or_key": {
+  "ru": "Войти с файлом ключа",
+  "en": "Sign in with a key file"
+ },
+ "passphrase": {
+  "ru": "Пароль от ключа, если есть",
+  "en": "Key passphrase, if any"
+ },
+ "enter_there": {
+  "ru": "Подключиться и настроить",
+  "en": "Connect and set up"
+ },
+ "password_note": {
+  "ru": "Пароль нужен только на этот раз и нигде не сохраняется.",
+  "en": "The password is used once and is not stored anywhere."
+ },
+ "servers": {
+  "ru": "Ваши серверы",
+  "en": "Your servers"
+ },
+ "new_server": {
+  "ru": "Новый сервер",
+  "en": "New server"
+ },
+ "open": {
+  "ru": "Открыть",
+  "en": "Open"
+ },
+ "update": {
+  "ru": "Обновить",
+  "en": "Update"
+ },
+ "remove": {
+  "ru": "Убрать сервер",
+  "en": "Uninstall"
+ },
+ "sure_remove": {
+  "ru": "Сервер на этом компьютере остановится, а его ссылки пропадут. Убрать?",
+  "en": "The server on that computer will stop and its links will be lost. Uninstall?"
+ },
+ "forget": {
+  "ru": "Забыть",
+  "en": "Forget"
+ },
+ "trust_title": {
+  "ru": "Вы впервые на этом компьютере",
+  "en": "This is your first time on this computer"
+ },
+ "trust_note": {
+  "ru": "Его отпечаток показан ниже. Если хостинг прислал вам отпечаток, сравните их. Если нет, просто продолжайте: дальше программа заметит подмену сама.",
+  "en": "Its fingerprint is below. If your hosting company sent you one, compare them. If not, just continue: from now on the program will notice an impostor by itself."
+ },
+ "trust_yes": {
+  "ru": "Продолжить",
+  "en": "Continue"
+ },
+ "done": {
+  "ru": "Готово",
+  "en": "Done"
+ },
+ "ready_there": {
+  "ru": "Всё готово, настройки открыты в новой вкладке",
+  "en": "All set, the settings are open in a new tab"
+ },
+ "open_there": {
+  "ru": "Открыть настройки",
+  "en": "Open settings"
+ },
+ "removed": {
+  "ru": "Сервер убран",
+  "en": "The server was uninstalled"
+ },
+ "autostart": {
+  "ru": "Запускать вместе с системой",
+  "en": "Start with the system"
+ },
+ "quit": {
+  "ru": "Закрыть программу",
+  "en": "Quit"
+ },
+ "quit_note": {
+  "ru": "Окно браузера можно закрыть: сервер продолжит работать.",
+  "en": "You can close this browser tab: the server keeps running."
+ },
+ "quitted": {
+  "ru": "Программа закрыта. Вкладку можно закрыть.",
+  "en": "The program has quit. You can close this tab."
+ },
+ "lost": {
+  "ru": "Нет связи с программой. Пробуем снова…",
+  "en": "No connection to the program. Trying again…"
+ },
+ "locked": {
+  "ru": "Эта страница открывается только из самой программы.",
+  "en": "This page opens only from the program itself."
+ },
+ "locked_note": {
+  "ru": "Запустите P2Call Media ещё раз: она откроет нужную ссылку.",
+  "en": "Start P2Call Media again and it will open the right link."
+ },
+ "ports_busy": {
+  "ru": "портов занято",
+  "en": "ports in use"
+ },
+ "phone_battery": {
+  "ru": "Разрешите работу в фоне без ограничений, иначе Android остановит сервер.",
+  "en": "Allow unrestricted background work, or Android will stop the server."
+ },
+ "phone_allow": {
+  "ru": "Разрешить",
+  "en": "Allow"
+ },
+ "phone_note": {
+  "ru": "Держите телефон на зарядке и в Wi-Fi: из мобильной сети к нему не подключиться.",
+  "en": "Keep the phone charging and on Wi-Fi: it cannot be reached over mobile data."
+ },
+ "refused": {
+  "ru": "Неверных входов",
+  "en": "Refused sign-ins"
+ }
+}

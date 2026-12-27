@@ -1,0 +1,319 @@
+// Панель медиасервера. Всё состояние живёт в программе, страница его только показывает.
+
+const texts = await (await fetch("texts.json")).json();
+let lang = localStorage.lang ?? (/^(ru|be|uk)/.test(navigator.language) ? "ru" : "en");
+const t = (key) => texts[key]?.[lang] ?? key;
+
+// Ключ приходит после # — такую часть адреса браузер никуда не отправляет. Сразу убираем его с глаз.
+if (location.hash.length > 1) {
+  sessionStorage.token = location.hash.slice(1);
+  history.replaceState(null, "", location.pathname);
+}
+
+const page = document.getElementById("page");
+let state = null;
+let lost = false;
+let locked = !sessionStorage.token;
+let checking = false;
+/** Что раскрыто и что начали писать: перерисовка этого не трогает. */
+const view = { more: false, code: null, naming: null, fresh: false, there: false, key: false, ended: false };
+
+function h(kind, props, ...children) {
+  const [tag, ...names] = kind.split(".");
+  const element = document.createElement(tag);
+  element.className = names.join(" ");
+  for (const [name, value] of Object.entries(props ?? {})) {
+    if (name in element) element[name] = value;
+    else element.setAttribute(name, value);
+  }
+  element.append(...children.flat(9).filter((child) => child != null && child !== false && child !== ""));
+  return element;
+}
+
+const button = (text, onclick, kind = "") => h(`button${kind && `.${kind}`}`, { type: "button", onclick }, text);
+
+let hide;
+function notice(text) {
+  const place = document.getElementById("notice");
+  place.textContent = text;
+  place.classList.add("on");
+  clearTimeout(hide);
+  hide = setTimeout(() => place.classList.remove("on"), 4000);
+}
+
+async function ask(path, body) {
+  const got = await fetch(`/api/${path}`, {
+    method: body ? "POST" : "GET",
+    headers: { Authorization: `Bearer ${sessionStorage.token}` },
+    body: body && JSON.stringify(body),
+  });
+  if (got.status === 401) { locked = true; draw(); throw new Error("locked"); }
+  const answer = await got.json();
+  if (!got.ok) throw Object.assign(new Error(answer.fault), { fault: answer.fault, more: answer.more });
+  return answer;
+}
+
+/** Выполняет действие и показывает, что вышло. */
+async function act(path, body, done) {
+  try {
+    state = await ask(path, body);
+    draw(true);
+    if (done) notice(done);
+    return true;
+  } catch (error) {
+    if (error.fault) notice(error.more ? `${t(error.fault)}: ${error.more}` : t(error.fault));
+    return false;
+  }
+}
+
+async function copy(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    const area = h("textarea", { value: text });
+    document.body.append(area);
+    area.select();
+    document.execCommand("copy");
+    area.remove();
+  }
+  notice(t("copied"));
+}
+
+const size = (bytes) => bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1)} GB` : `${Math.round(bytes / 1e6)} MB`;
+const fill = (text) => text.replaceAll("{port}", state.port).replaceAll("{min}", state.span_min)
+  .replaceAll("{max}", state.span_max).replaceAll("{local}", state.check?.local ?? "");
+
+function verdict() {
+  const known = state.running ? (checking ? "wait" : state.check?.verdict ?? "wait") : "off";
+  const lamp = { ok: "ok", p2p: "ok", off: "off", wait: "wait" }[known] ?? "";
+  const hint = fill(texts[`hint_${known}`]?.[lang] ?? "");
+  const turn = async (on) => {
+    if (window.Phone) return on || window.Phone.stop();
+    if (!on && state.casts.length + state.busy > 0 && !confirm(t("sure_off"))) return draw(true);
+    checking = on;
+    draw();
+    await act("power", { on });
+    checking = false;
+    draw(true);
+  };
+  return h("section.verdict", null,
+    h("div.power", null, toggle(t("power"), null, state.running, turn)),
+    h(`span.lamp${lamp && `.${lamp}`}`),
+    h("h2", null, t(`verdict_${known}`)),
+    hint && h("p.soft", null, hint),
+    h("div.row", null,
+      state.running && h("button", { type: "button", disabled: checking, onclick: check }, checking ? t("checking") : t("check")),
+      /^(router|p2p)/.test(known) && !state.router && button(t("router"), () => { checking = true; draw(); act("settings", { router: true }).then(() => { checking = false; draw(); }); }, known === "p2p" ? "" : "main")),
+    state.casts.map((one) => h("p.cast", null, `${t("cast")}: ${one.viewers} · ${one.mbit} ${t("mbit")}`)));
+}
+
+async function check() {
+  checking = true;
+  draw();
+  await act("check", {});
+  checking = false;
+  draw();
+}
+
+function drawCode(rows) {
+  const space = "http://www.w3.org/2000/svg";
+  const picture = document.createElementNS(space, "svg");
+  picture.setAttribute("viewBox", `0 0 ${rows.length} ${rows.length}`);
+  picture.setAttribute("class", "qr");
+  picture.setAttribute("role", "img");
+  picture.setAttribute("aria-label", t("code"));
+  const path = document.createElementNS(space, "path");
+  path.setAttribute("d", rows.flatMap((row, y) => [...row].map((dot, x) => dot === "1" ? `M${x} ${y}h1v1h-1z` : "")).join(""));
+  picture.append(path);
+  return picture;
+}
+
+function link(one) {
+  const name = one.name || t("link_main");
+  const used = [size(one.month) + " " + t("month"), one.active > 0 && `${t("now")}: ${one.active}`];
+  const line = (text) => [h("code.text", null, text), h("div.row", null,
+    button(t("copy"), () => copy(text), "main"),
+    window.Phone && button(t("share"), () => window.Phone.share(text)))];
+  if (view.naming === one.id) {
+    const input = h("input", { id: "naming", value: one.name, maxLength: 40, "aria-label": t("rename") });
+    return h("form.link", { onsubmit: async (event) => { event.preventDefault(); if (await act("link/name", { id: one.id, name: input.value })) { view.naming = null; draw(true); } } },
+      input, h("div.row", null, h("button.main", null, t("save")), button(t("cancel"), () => { view.naming = null; draw(true); })));
+  }
+  return h("article.link", null,
+    h("div.name", null, h("h3", null, name), h("small", null, new Date(one.used).getFullYear() > 2000 ? used.filter(Boolean).join(" · ") : t("never"))),
+    one.link ? line(one.link) : h("p.soft", null, t("link_wait")),
+    one.home && h("div.near", null, h("small", null, t("link_home")), line(one.home)),
+    view.code === one.id && one.code && drawCode(one.code),
+    h("div.row", null,
+      one.code && button(t("code"), () => { view.code = view.code === one.id ? null : one.id; draw(); }, "quiet"),
+      button(t("rename"), () => { view.naming = one.id; draw(true); document.getElementById("naming").focus(); }, "quiet"),
+      button(t("renew"), () => confirm(t("sure_renew")) && act("link/renew", { id: one.id }), "quiet"),
+      button(t("drop"), () => confirm(t("sure_drop")) && act("link/drop", { id: one.id }), "quiet.bad")));
+}
+
+function links() {
+  const input = h("input", { id: "fresh", maxLength: 40, "aria-label": t("ask_name"), placeholder: t("ask_name") });
+  return h("section.block", null,
+    h("div.head", null, h("h2", null, t("links")), !view.fresh && button(t("new_link"), () => { view.fresh = true; draw(true); document.getElementById("fresh").focus(); })),
+    h("p.soft", null, `${t("where_paste")} ${t("links_note")}`),
+    view.fresh && h("form.link", { onsubmit: async (event) => { event.preventDefault(); if (await act("link/new", { name: input.value })) { view.fresh = false; draw(true); } } },
+      input, h("div.row", null, h("button.main", null, t("create")), button(t("cancel"), () => { view.fresh = false; draw(true); }))),
+    state.links.map(link));
+}
+
+const field = (name, text, props, note) => h("label.field", null, h("span", null, text), h("input", { name, autocomplete: "off", spellcheck: false, ...props }), note && h("small", null, note));
+const toggle = (text, note, checked, onchange) => h("label.switch", null, h("span.title", null, text), h("input", { type: "checkbox", checked, onchange: (event) => onchange(event.target.checked) }), note && h("small", null, note));
+
+function settings() {
+  const save = async (event) => {
+    event.preventDefault();
+    const form = event.target;
+    const sent = { address: form.address.value, limit_gb: Number(form.limit.value || 0), port: Number(form.port.value), min: Number(form.min.value), max: Number(form.max.value), duck_name: form.duck_name.value };
+    if (form.duck_token.value) sent.duck_token = form.duck_token.value;
+    const press = form.querySelector(".main");
+    press.disabled = true;
+    press.textContent = t("checking");
+    await act("settings", sent, t("done"));
+    press.disabled = false;
+    press.textContent = t("save");
+  };
+  return h("section.block", null, h("h2", null, t("settings")),
+    toggle(t("router"), t("router_note"), state.router, async (on) => { checking = true; draw(); await act("settings", { router: on }); checking = false; draw(true); }),
+    toggle(t("beacon"), t("beacon_note"), !state.silent, (on) => act("settings", { silent: !on })),
+    state.desk && toggle(t("autostart"), null, state.desk.autostart, (on) => act("desk/autostart", { on })),
+    h("form", { onsubmit: save },
+      field("address", t("address"), { value: state.address, placeholder: "media.example.com" }, t("address_note")),
+      field("limit", t("limit"), { type: "number", min: 0, value: state.limit_gb }, t("limit_note")),
+      h("div", { hidden: view.more }, button(t("more"), (event) => { view.more = true; for (const part of document.querySelectorAll(".more")) part.hidden = false; event.target.parentElement.hidden = true; }, "quiet")),
+      h("div.more", { hidden: !view.more }, h("div", null, h("span.title", null, t("duck")), h("p.soft", null, t("duck_note"))),
+      h("div.two", null, field("duck_name", t("duck_name"), { value: state.duck_name }), field("duck_token", t("duck_token"), { type: "password", placeholder: state.duck_ready ? "••••••••" : "" })),
+      h("div", null, h("span.title", null, t("ports")), h("p.soft", null, state.desk || window.Phone ? "" : t("ports_note"))),
+      h("div.two", null, field("port", t("port_main"), { type: "number", value: state.port }), field("min", t("port_from"), { type: "number", value: state.min }), field("max", t("port_to"), { type: "number", value: state.max }))),
+      h("div", null, h("button.main", null, t("save")))));
+}
+
+function log() {
+  const at = (time) => new Date(time).toLocaleString(lang, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+  return h("section.block", null, h("h2", null, t("log")),
+    h("p.soft", null, `${size(state.month)} ${t("month")} · ${t("ports_busy")}: ${state.busy} / ${state.span_max - state.span_min + 1} · ${t("refused")}: ${state.refused}`),
+    h("ul", null, state.log.slice(-12).reverse().map((entry) => h("li", null, h("time", null, at(entry.at)), h("span", null, `${t(entry.key)} ${entry.more ?? ""}`)))));
+}
+
+let opened = null;
+/** Что ввели для входа: понадобится ещё раз, если человек согласится с отпечатком. */
+let entry = null;
+
+function enter(body) {
+  entry = { ...body, lang };
+  opened = null;
+  return act("desk/remote", entry);
+}
+
+function there() {
+  const job = state.desk.job;
+  if (job) {
+    const over = async () => { entry = null; await act("desk/done", {}); };
+    if (job.open && opened !== job.open) {
+      opened = job.open;
+      entry = null;
+      window.open(job.open, "_blank", "noopener");
+    }
+    return h("div.link", { id: "job" },
+      h("h3", null, job.host),
+      job.key ? [h("p.title", null, t("trust_title")), h("p.soft", null, t("trust_note")), h("code.text", null, job.key),
+        h("div.row", null, entry && button(t("trust_yes"), () => enter({ ...entry, trust: job.key }), "main"), button(t("cancel"), over))]
+        : [h("pre.lines", null, job.lines.join("\n")),
+          job.fault && h("p.fault", null, t(job.fault), job.more && `: ${job.more}`),
+          job.open && h("p", null, t("ready_there")),
+          !job.busy && !job.fault && !job.open && h("p", null, t("removed")),
+          !job.busy && h("div.row", null, job.open && button(t("open_there"), () => window.open(job.open, "_blank", "noopener"), "main"), button(t("done"), over))]);
+  }
+  const form = (server) => {
+    const send = async (event, action = "open") => {
+      event.preventDefault();
+      const box = event.target.closest("form");
+      const key = box.key?.files?.[0] ? await box.key.files[0].text() : "";
+      await enter({ do: action, host: server?.host ?? box.host.value, port: server?.port ?? Number(box.port.value || 22), user: server?.user ?? box.user.value, password: box.password.value, key, passphrase: box.passphrase?.value ?? "" });
+    };
+    return h("form.link", { onsubmit: send },
+      server ? h("h3", null, `${server.user}@${server.host}`)
+        : h("div.two", null, field("host", t("host"), { required: true, placeholder: "203.0.113.5" }), field("user", t("user"), { value: "root", required: true }), field("port", t("port"), { type: "number", value: 22 })),
+      field("password", t("password"), { type: "password" }, server ? null : t("password_note")),
+      view.key ? h("div.two", null, field("key", t("or_key"), { type: "file" }), field("passphrase", t("passphrase"), { type: "password" })) : null,
+      h("div.row", null, h("button.main", null, server ? t("open") : t("enter_there")),
+        !view.key && button(t("or_key"), () => { view.key = true; draw(true); }, "quiet"),
+        server && [button(t("update"), (event) => send(event, "update"), "quiet"),
+          button(t("remove"), (event) => confirm(t("sure_remove")) && send(event, "remove"), "quiet.bad"),
+          button(t("forget"), () => act("desk/forget", { host: server.host }), "quiet")]));
+  };
+  return [state.desk.servers.map(form), (view.there || !state.desk.servers.length) ? form(null) : h("div", null, button(t("new_server"), () => { view.there = true; draw(true); }))];
+}
+
+function desk() {
+  return h("section.block", null,
+    h("h2", null, t("desk_there")), h("p.soft", null, t("desk_there_note")), there());
+}
+
+const shell = (...content) => [
+  h("header.top", null, h("img", { src: "icon.svg", alt: "" }), h("h1", null, t("title")),
+    button(lang === "ru" ? "English" : "Русский", () => { lang = lang === "ru" ? "en" : "ru"; localStorage.lang = lang; draw(true); }, "lang")),
+  ...content].filter((part) => part instanceof Node || Array.isArray(part)).flat(9);
+
+let last = "";
+/** Перерисовывает, если есть что. Пока человек пишет или выделяет, страницу не трогаем. */
+function draw(force = false) {
+  document.documentElement.lang = lang;
+  if (view.ended) return page.replaceChildren(...shell(h("p", null, t("quitted"))));
+  if (locked) return page.replaceChildren(...shell(h("section.verdict", null, h("span.lamp.off"), h("h2", null, t("locked")), h("p.soft", null, t("locked_note")))));
+  if (!state) return page.replaceChildren(...shell(h("p.soft", null, lost ? t("lost") : "…")));
+  const now = JSON.stringify([state, view, checking, lost, lang]);
+  if (!force && now === last) return;
+  const typing = page.contains(document.activeElement) && document.activeElement.matches("input");
+  const job = state.desk?.job;
+  if (!force && typing) {
+    document.querySelector(".verdict")?.replaceWith(verdict());
+    return;
+  }
+  last = now;
+  const kept = document.querySelector(".lines")?.scrollTop;
+  // Начатые, но не сохранённые поля переживают перерисовку.
+  const typed = [...page.querySelectorAll("form input")].filter((input) => input.type !== "file" && input.value !== input.defaultValue).map((input) => [input.name || input.id, input.value]);
+  const on = state.running || !state.desk;
+  page.replaceChildren(...shell(
+    lost && h("p.fault", null, t("lost")),
+    state.newest && h("div.warn", null, h("p", null, `${t("newer")} ${state.newest}`), h("small", null, state.desk || window.Phone ? "github.com/BooperFlow/P2Call-Media/releases/latest" : "p2call-media update")),
+    window.Phone && !window.Phone.free() && h("div.warn", null, h("p", null, t("phone_battery")), button(t("phone_allow"), () => window.Phone.setFree(), "main")),
+    state.desk && !state.desk.local && h("h2.lead", null, t("desk_title")),
+    state.desk && !state.desk.local ? h("section.block", null, h("h2", null, t("desk_here")), h("p.soft", null, t("desk_here_note")), h("div", null, button(t("turn_on"), () => act("power", { on: true }), "main"))) : verdict(),
+    window.Phone && h("p.soft.after", null, t("phone_note")),
+    on && links(),
+    state.desk && desk(),
+    on && settings(),
+    on && log(),
+    state.desk && h("section.block", null, h("p.soft", null, t("quit_note")), h("div", null, button(t("quit"), async () => { await act("desk/quit", {}); view.ended = true; draw(); }))),
+    h("small", null, `P2Call Media ${state.version}`)));
+  if (!force) for (const [name, value] of typed) {
+    const input = page.querySelector(`form input[name="${name}"], #${CSS.escape(name)}`);
+    if (input) input.value = value;
+  }
+  const lines = document.querySelector(".lines");
+  if (lines) lines.scrollTop = job?.busy ? lines.scrollHeight : kept ?? lines.scrollHeight;
+}
+
+async function follow() {
+  for (;;) {
+    if (!locked && !view.ended && !document.hidden) {
+      try {
+        state = await ask("state");
+        lost = false;
+      } catch {
+        lost = !locked;
+      }
+      draw();
+    }
+    await new Promise((resume) => setTimeout(resume, state?.desk?.job?.busy || !state?.check ? 1000 : 3000));
+  }
+}
+
+draw();
+follow();

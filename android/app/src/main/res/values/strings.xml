@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">P2Call Media</string>
+    <string name="channel">Media server</string>
+    <string name="working">The media server is running</string>
+    <string name="working_note">Tap to open the settings</string>
+    <string name="stop">Turn off</string>
+    <string name="starting">Starting…</string>
+    <string name="stopped">The media server is off</string>
+    <string name="start">Turn on</string>
+    <string name="broken">The server does not start on this phone</string>
+</resources>

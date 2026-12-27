@@ -1,0 +1,14 @@
+/dist
+/p2call-media
+/P2Call-Media
+.env*
+*.jks
+*.keystore
+*.key
+config.json
+panel.json
+servers.json
+/android/.gradle
+/android/**/build
+/android/local.properties
+/android/app/src/main/jniLibs

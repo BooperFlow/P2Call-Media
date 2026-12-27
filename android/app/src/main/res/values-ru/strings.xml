@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="channel">Медиасервер</string>
+    <string name="working">Медиасервер работает</string>
+    <string name="working_note">Нажмите, чтобы открыть настройки</string>
+    <string name="stop">Выключить</string>
+    <string name="starting">Запускаем…</string>
+    <string name="stopped">Медиасервер выключен</string>
+    <string name="start">Включить</string>
+    <string name="broken">На этом телефоне сервер не запускается</string>
+</resources>

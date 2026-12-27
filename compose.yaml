@@ -1,0 +1,14 @@
+# Для тех, кто привык к Docker Compose: docker compose up -d
+# Ссылка для P2Call: docker compose exec p2call-media /p2call-media status ru
+services:
+  p2call-media:
+    image: ghcr.io/booperflow/p2call-media:latest
+    container_name: p2call-media
+    restart: unless-stopped
+    network_mode: host
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    volumes: ["data:/data"]
+volumes:
+  data:
