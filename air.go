@@ -363,6 +363,8 @@ func (a *Air) listen(kind byte, session token, body []byte, at netip.AddrPort, n
 	}
 	if one.session == session {
 		if one.at != at {
+			// Роутер выдал ему другой порт: пусть представится заново.
+			a.send(note(airEnd, session[:]), at)
 			return
 		}
 		one.seen = now
@@ -384,6 +386,7 @@ func (a *Air) listen(kind byte, session token, body []byte, at netip.AddrPort, n
 	}
 	who := one.viewers[session]
 	if who == nil || who.at != at {
+		a.send(note(airEnd, session[:]), at)
 		return
 	}
 	who.seen = now
