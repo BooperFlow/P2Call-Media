@@ -124,6 +124,12 @@ on_its_own() {
     fail 'Docker не поставился, а systemd в системе нет' 'Docker did not install and the system has no systemd'
   mkdir -p "$LIB"
   install -m 755 "$work/p2call-media" "$LIB/server"
+  # systemd не запустит программу от имени, которого в системе нет.
+  if ! getent passwd "$OWNER" >/dev/null; then
+    groupadd -r -g "$OWNER" "$NAME" 2>/dev/null || true
+    useradd -r -u "$OWNER" -g "$OWNER" -d "$DATA" -M -s /usr/sbin/nologin "$NAME" ||
+      fail 'не создать пользователя для сервера' 'cannot create a user for the server'
+  fi
   cat >"/etc/systemd/system/$NAME.service" <<END
 [Unit]
 Description=P2Call Media
@@ -234,6 +240,7 @@ case "${1:-menu}" in
       systemctl disable --now "$NAME" >/dev/null 2>&1 || true
       rm -f "/etc/systemd/system/$NAME.service"
       systemctl daemon-reload
+      userdel "$NAME" 2>/dev/null || true
     fi
     rm -rf "$DATA" /usr/local/lib/p2call-media /usr/local/bin/p2call-media
     tell 'Сервер убран.' 'The server was uninstalled.' ;;

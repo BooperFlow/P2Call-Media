@@ -51,7 +51,8 @@ sudo p2call-media on
 [ -n "$(ss -Hlun 'sport = :3478')" ]
 
 say "Меню"
-printf '2\nПапа\n0\n' | sudo p2call-media menu | grep -q 'Папа'
+said="$(printf '2\nПапа\n0\n' | sudo p2call-media menu)"
+grep -q 'Папа' <<< "$said"
 
 say "Удаление"
 sudo p2call-media remove --yes
