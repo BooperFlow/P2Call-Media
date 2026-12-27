@@ -12,7 +12,7 @@ if [ "${1:-}" != inside ]; then
 	tester=$(mktemp -d)
 	trap 'rm -rf "$tester"' EXIT
 	go test -c -o "$tester/roles" .
-	TESTER="$tester" unshare -rnm --pid --fork --kill-child bash "$PWD/tests/strict.sh" inside "$@"
+	ROLES="$tester" unshare -rnm --pid --fork --kill-child bash "$PWD/tests/strict.sh" inside "$@"
 	exit
 fi
 shift
@@ -22,10 +22,10 @@ shift 3
 mount -t proc proc /proc
 mount -t tmpfs tmpfs /run
 mkdir /run/netns
-printf '127.0.0.1 localhost\n9.9.9.2 stun.l.google.com\n9.9.9.1 stun.cloudflare.com\n' > "$TESTER/hosts"
-mount --bind "$TESTER/hosts" /etc/hosts
-: > "$TESTER/resolv"
-mount --bind "$TESTER/resolv" "$(readlink -f /etc/resolv.conf)"
+printf '127.0.0.1 localhost\n9.9.9.2 stun.l.google.com\n9.9.9.1 stun.cloudflare.com\n' > "$ROLES/hosts"
+mount --bind "$ROLES/hosts" /etc/hosts
+: > "$ROLES/resolv"
+mount --bind "$ROLES/resolv" "$(readlink -f /etc/resolv.conf)"
 
 for name in world homegw server mobgw client; do
 	ip netns add $name
@@ -76,8 +76,8 @@ side homegw server "$home" 9.9.9.10 192.168.50 50
 side mobgw client "$mobile" 9.9.9.20 100.64.7 64
 ip netns exec world sysctl -qw net.ipv6.conf.all.forwarding=1
 
-P2CALL_STRICT=world ip netns exec world "$TESTER/roles" -test.run TestStrictWorld -test.timeout 0 &
+P2CALL_STRICT=world ip netns exec world "$ROLES/roles" -test.run TestStrictWorld -test.timeout 0 &
 sleep 1
-P2CALL_STRICT=server ip netns exec server "$TESTER/roles" -test.run TestStrictServer -test.timeout 0 -test.v &
+P2CALL_STRICT=server ip netns exec server "$ROLES/roles" -test.run TestStrictServer -test.timeout 0 -test.v &
 sleep 5
 ip netns exec client env P2CALL_STRICT=ws://9.9.9.1 "$@"
