@@ -43,6 +43,10 @@
   "ru": "Сервер работает, подключаются к нему напрямую",
   "en": "The server works, people connect to it directly"
  },
+ "verdict_strict": {
+  "ru": "Сервер работает, но сеть строгая",
+  "en": "The server works, but its network is strict"
+ },
  "verdict_provider": {
   "ru": "Провайдер не даёт вашему дому отдельный адрес",
   "en": "Your provider does not give your home its own address"
@@ -80,8 +84,12 @@
   "en": "Turn on UPnP on the router, or forward UDP ports {port} and {min}–{max} to {local} there. Inside your home network the server already works."
  },
  "hint_p2p": {
-  "ru": "Открывать порты на роутере не обязательно: сервер сам пробивает дорогу каждому, у кого есть ссылка или кому показывают стрим. Нужен P2Call 0.15 или новее. Для старых версий и строгих сетей, например мобильных, порты лучше открыть.",
-  "en": "There is no need to open ports on the router: the server makes its own way to everyone who has a link or watches a stream. This needs P2Call 0.15 or newer. For older versions and strict networks such as mobile ones it is better to open the ports."
+  "ru": "Открывать порты на роутере не обязательно: сервер сам пробивает дорогу каждому, у кого есть ссылка или кому показывают стрим. Из мобильной сети нужен P2Call 0.16 или новее, из домашней хватит 0.15.",
+  "en": "There is no need to open ports on the router: the server makes its own way to everyone who has a link or watches a stream. From a mobile network this needs P2Call 0.16 or newer, from a home network 0.15 is enough."
+ },
+ "hint_strict": {
+  "ru": "Так бывает в мобильных сетях. Из домашнего интернета подключатся почти все, а из другой мобильной сети — не всегда. Нужен P2Call 0.16 или новее. В Wi-Fi ограничений не будет.",
+  "en": "This is common on mobile data. Almost everyone on home internet will connect, but people on another mobile network may not. Needs P2Call 0.16 or newer. On Wi-Fi there is no such limit."
  },
  "hint_provider": {
   "ru": "Попросите у провайдера «белый» IP-адрес или поставьте сервер на VPS. В домашней сети сервер работает и так.",
@@ -664,8 +672,8 @@
   "en": "Allow"
  },
  "phone_note": {
-  "ru": "Держите телефон на зарядке и в Wi-Fi. В мобильной сети до него достучатся не все, а трафик быстро кончится.",
-  "en": "Keep the phone charging and on Wi-Fi. On mobile data not everyone will reach it, and the data runs out fast."
+  "ru": "Держите телефон на зарядке. Лучше всего ему в Wi-Fi. В мобильной сети сервер тоже работает, но стримы быстро расходуют трафик: каждый зритель забирает свою копию.",
+  "en": "Keep the phone charging. Wi-Fi suits it best. The server also works on mobile data, but streams use it up fast: every viewer takes a copy."
  },
  "guests": {
   "ru": "Сейчас подключены",

@@ -199,6 +199,18 @@ func newToken() (t token) {
 	return
 }
 
+// addresses — где сервер виден из интернета и где дома.
+func (n *Node) addresses() (external, local netip.AddrPort) {
+	if known := n.external.Load(); known != nil {
+		external = netip.AddrPortFrom(*known, uint16(n.port))
+		if outside := n.outside.Load(); outside != nil && outside.Addr() == *known && !n.store.get().Router {
+			external = *outside
+		}
+	}
+	ip, _ := localIP()
+	return external, netip.AddrPortFrom(ip, uint16(n.port))
+}
+
 // open: стример начинает эфир. С пустым номером эфира это лишь вопрос, где сейчас сервер.
 func (a *Air) open(data []byte, at netip.AddrPort, now time.Time) {
 	const fixed = 2 + 16 + 8 + 16 + 1
@@ -253,15 +265,8 @@ func (a *Air) open(data []byte, at netip.AddrPort, now time.Time) {
 		one.key, one.at, one.seen = viewerKey(link.Password, group[:]), at, now
 		session = one.session
 	}
-	external := netip.AddrPort{}
-	if known := a.node.external.Load(); known != nil {
-		external = netip.AddrPortFrom(*known, uint16(a.node.port))
-		if outside := a.node.outside.Load(); outside != nil && outside.Addr() == *known && !a.node.store.get().Router {
-			external = *outside
-		}
-	}
-	local, _ := localIP()
-	said := note(airOpened, nonce, session[:], fourAndTwo(external.Addr(), int(external.Port())), fourAndTwo(local, a.node.port))
+	external, local := a.node.addresses()
+	said := note(airOpened, nonce, session[:], fourAndTwo(external.Addr(), int(external.Port())), fourAndTwo(local.Addr(), int(local.Port())))
 	a.send(append(said, seal([]byte(link.Password), said)...), at)
 }
 

@@ -42,6 +42,10 @@ func (n *Node) check() Check {
 		result.External = external.String()
 	}
 	door, picked := n.door(), n.pick()
+	if door != nil && !n.steady.Load() {
+		// При запуске ответить успели не все: спросим ещё раз.
+		n.findExternal(&conf)
+	}
 	last := n.last.Load()
 	if door != nil && picked == nil && last != nil {
 		return *last
@@ -103,9 +107,15 @@ func (n *Node) blame(conf *Config, local, external netip.Addr) string {
 	switch {
 	case external == local:
 		return "host"
-	case n.steady.Load() && !conf.Silent && (n.behindProvider(external) || strings.HasPrefix(local.String(), "192.168.")):
+	case n.steady.Load() && !conf.Silent:
 		// Порты закрыты, но сервер сам пойдёт навстречу каждому.
 		return "p2p"
+	case n.strict.Load() && !conf.Silent:
+		// Мобильная сеть. По IPv6 дорога есть всегда, а по IPv4 — если у человека сеть попроще.
+		if _, ok := n.sixAt(); ok {
+			return "p2p"
+		}
+		return "strict"
 	case n.behindProvider(external):
 		return "provider"
 	case conf.Router && n.routerFailed():

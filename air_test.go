@@ -232,11 +232,12 @@ func TestKnockIsReadOnlyWithTheLink(t *testing.T) {
 	box, _ := chacha20poly1305.NewX(keys.seal)
 	now := time.Now()
 	write := func(at time.Time, name string) string {
-		text, _ := json.Marshal(knock{[]string{"93.184.216.34:5000", "[::1]:5000", "чепуха"}, at.Unix()})
+		text, _ := json.Marshal(knock{From: []string{"93.184.216.34:5000", "[::1]:5000", "чепуха"}, At: at.Unix()})
 		nonce := make([]byte, 24)
 		return base64.StdEncoding.EncodeToString(box.Seal(nonce, nonce, text, []byte(name)))
 	}
-	places, ok := openKnock(&link, write(now, knockName(&link)), now)
+	said, ok := openKnock(&link, write(now, knockName(&link)), now)
+	places := said.places()
 	if !ok || len(places) != 1 || places[0].String() != "93.184.216.34:5000" {
 		t.Fatal(places, ok)
 	}
@@ -277,7 +278,7 @@ func TestLostHostFreesTheServer(t *testing.T) {
 
 func TestBeaconIsReadOnlyWithTheLink(t *testing.T) {
 	link, _ := newLink("")
-	place := whereabouts{"93.184.216.34:3478", "192.168.1.5:3478", 1_800_000_000}
+	place := whereabouts{External: "93.184.216.34:3478", Local: "192.168.1.5:3478", At: 1_800_000_000}
 	event, id, err := beaconEvent(&link, place)
 	if err != nil {
 		t.Fatal(err)

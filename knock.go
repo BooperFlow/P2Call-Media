@@ -41,7 +41,7 @@ func (n *Node) punch(places []netip.AddrPort) {
 	var good []netip.AddrPort
 	for _, place := range places {
 		place = netip.AddrPortFrom(place.Addr().Unmap(), place.Port())
-		if place.Port() >= 1024 && len(good) < punchMost && (n.private || public(place.Addr()) || neighbour(place.Addr())) {
+		if len(good) < punchMost && n.reachable(place) {
 			good = append(good, place)
 		}
 	}
@@ -58,40 +58,67 @@ func (n *Node) punch(places []netip.AddrPort) {
 	}()
 }
 
+// reachable — можно ли писать на этот адрес первым.
+func (n *Node) reachable(place netip.AddrPort) bool {
+	return place.Port() >= 1024 && (n.private || public(place.Addr()) || neighbour(place.Addr()))
+}
+
 type knock struct {
 	From []string `json:"from"`
-	At   int64    `json:"at"`
+	Six  string   `json:"six"`
+	// Его сеть меняет порт для каждого адреса.
+	Hard bool  `json:"hard"`
+	Road bool  `json:"road"`
+	At   int64 `json:"at"`
+}
+
+// meet идёт навстречу тому, кто постучался.
+func (n *Node) meet(said knock) {
+	if six, err := netip.ParseAddrPort(said.Six); err == nil {
+		n.punchSix(six)
+	}
+	places := said.places()
+	n.punch(places)
+	switch {
+	case !said.Road:
+	case said.Hard && !n.strict.Load():
+		n.spray(places)
+	case !said.Hard && n.strict.Load():
+		n.swarm(places)
+	}
+}
+
+func (k *knock) places() (places []netip.AddrPort) {
+	for _, text := range k.From {
+		if place, err := netip.ParseAddrPort(text); err == nil && place.Addr().Unmap().Is4() {
+			places = append(places, netip.AddrPortFrom(place.Addr().Unmap(), place.Port()))
+		}
+	}
+	return
 }
 
 // knockName — под каким именем стучатся по этой ссылке.
 func knockName(link *Link) string { return hex.EncodeToString(derive(link, "knock")[:16]) }
 
-func openKnock(link *Link, content string, now time.Time) ([]netip.AddrPort, bool) {
+func openKnock(link *Link, content string, now time.Time) (said knock, ok bool) {
 	keys, err := keysOf(link)
 	if err != nil {
-		return nil, false
+		return said, false
 	}
 	sealed, err := base64.StdEncoding.DecodeString(content)
 	if err != nil || len(sealed) < chacha20poly1305.NonceSizeX {
-		return nil, false
+		return said, false
 	}
 	box, err := chacha20poly1305.NewX(keys.seal)
 	if err != nil {
-		return nil, false
+		return said, false
 	}
 	size := box.NonceSize()
 	text, err := box.Open(nil, sealed[:size], sealed[size:], []byte(knockName(link)))
-	var said knock
 	if err != nil || json.Unmarshal(text, &said) != nil || now.Sub(time.Unix(said.At, 0)).Abs() > knockFresh {
-		return nil, false
+		return knock{}, false
 	}
-	var places []netip.AddrPort
-	for _, text := range said.From {
-		if place, err := netip.ParseAddrPort(text); err == nil && place.Addr().Unmap().Is4() {
-			places = append(places, place)
-		}
-	}
-	return places, len(places) > 0
+	return said, len(said.From) > 0 || said.Six != ""
 }
 
 // listening — нужны ли узлы: серверу с постоянным адресом стучаться незачем.
@@ -196,9 +223,9 @@ func (n *Node) hearSession(node string, done <-chan struct{}) {
 			if len(tag) < 2 || tag[0] != "x" || links[tag[1]] == nil || time.Since(last[tag[1]]) < knockPauses {
 				continue
 			}
-			if places, ok := openKnock(links[tag[1]], event.Content, time.Now()); ok {
+			if said, ok := openKnock(links[tag[1]], event.Content, time.Now()); ok {
 				last[tag[1]] = time.Now()
-				n.punch(places)
+				n.meet(said)
 			}
 			break
 		}

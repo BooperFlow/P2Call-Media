@@ -14,7 +14,8 @@ import (
 // front — открытый порт сервера. Своими же вопросами о внешнем адресе он делится с проверкой, а
 // остальное отдаёт библиотеке TURN.
 type front struct {
-	air *Air
+	air   *Air
+	roads *Roads
 	*net.UDPConn
 	mu   sync.Mutex
 	asks map[[stun.TransactionIDSize]byte]chan answer
@@ -36,7 +37,7 @@ func (f *front) ReadFrom(data []byte) (int, net.Addr, error) {
 			return size, nil, err
 		}
 		if size > 0 && data[0] == airMark {
-			if f.air != nil {
+			if f.air != nil && !f.roads.take(f.air, f.UDPConn, data[:size], from) {
 				f.air.take(data[:size], from)
 			}
 			continue
@@ -195,6 +196,7 @@ func (n *Node) findExternal(conf *Config) (netip.Addr, bool) {
 				if seen, ok := got.mapped(); ok {
 					if first.IsValid() {
 						n.steady.Store(seen == first)
+						n.strict.Store(seen != first)
 						break
 					}
 					first = seen

@@ -33,6 +33,7 @@ type Node struct {
 	// открытых портов.
 	outside  atomic.Pointer[netip.AddrPort]
 	steady   atomic.Bool
+	strict   atomic.Bool // порт для каждого свой: так бывает в мобильных сетях
 	refused  atomic.Uint64
 	checking sync.Mutex
 	last     atomic.Pointer[Check]
@@ -70,7 +71,12 @@ func (n *Node) start() error {
 	_ = conn.SetReadBuffer(4 << 20)
 	_ = conn.SetWriteBuffer(4 << 20)
 	listener := newFront(conn)
-	listener.air = newAir(n, func(data []byte, to netip.AddrPort) { _, _ = conn.WriteToUDPAddrPort(data, to) })
+	listener.roads = newRoads(n, conn)
+	listener.air = newAir(n, func(data []byte, to netip.AddrPort) {
+		if !listener.roads.write(data, to) {
+			_, _ = conn.WriteToUDPAddrPort(data, to)
+		}
+	})
 	n.port = conf.Port
 	quiet := logging.NewDefaultLoggerFactory()
 	quiet.DefaultLogLevel = logging.LogLevelDisabled
@@ -100,11 +106,10 @@ func (n *Node) start() error {
 				}
 			},
 		},
-		PacketConnConfigs: []turn.PacketConnConfig{{
-			PacketConn:            listener,
-			RelayAddressGenerator: n,
-			PermissionHandler:     n.allowed,
-		}},
+		PacketConnConfigs: []turn.PacketConnConfig{
+			{PacketConn: listener, RelayAddressGenerator: n, PermissionHandler: n.allowed},
+			{PacketConn: listener.roads, RelayAddressGenerator: n, PermissionHandler: n.allowed},
+		},
 	})
 	if err != nil {
 		conn.Close()
@@ -113,6 +118,7 @@ func (n *Node) start() error {
 	n.server, n.front = server, listener
 	n.quiet = make(chan struct{})
 	go listener.air.work(n.quiet)
+	go listener.roads.work(n.quiet)
 	n.log.add("log_started", "")
 	return nil
 }
@@ -137,6 +143,8 @@ func (n *Node) stop() {
 	}
 	if door != nil {
 		door.air.drop("")
+		door.roads.drop("")
+		_ = door.roads.Close()
 	}
 	if server != nil {
 		_ = server.Close()
@@ -159,6 +167,7 @@ func (n *Node) drop(id string) {
 	}
 	if door := n.door(); door != nil {
 		door.air.drop(id)
+		door.roads.drop(id)
 	}
 }
 
@@ -242,7 +251,14 @@ func (n *Node) allowed(client net.Addr, peer net.IP) bool {
 		return true
 	}
 	from, ok := client.(*net.UDPAddr)
-	return ok && ip.IsPrivate() && neighbour(from.AddrPort().Addr().Unmap())
+	return ok && ip.IsPrivate() && neighbour(n.real(from.AddrPort()).Addr().Unmap())
+}
+
+func (n *Node) real(at netip.AddrPort) netip.AddrPort {
+	if door := n.door(); door != nil {
+		return door.roads.real(at)
+	}
+	return at
 }
 
 // neighbour — адрес из нашей же сети, а не роутер: за роутером, который подменяет адреса, прячутся
@@ -436,6 +452,7 @@ func (n *Node) work(done <-chan struct{}) {
 				}
 				if door != nil {
 					door.air.drop("")
+					door.roads.drop("")
 				}
 			}
 			if err := n.store.flush(); err != nil {
@@ -460,6 +477,7 @@ func (n *Node) refresh() {
 	}
 	conf := n.store.get()
 	n.askRouter(&conf)
+	n.meetSix()
 	address, ok := n.findExternal(&conf)
 	if !ok {
 		return

@@ -57,7 +57,7 @@ func (n *Node) calls() []CallView {
 		key := device{one.link, *at}
 		call := found[key]
 		if call == nil {
-			call = &CallView{Link: one.link, Home: atHome(*at), Since: one.since}
+			call = &CallView{Link: one.link, Home: atHome(n.real(*at)), Since: one.since}
 			found[key] = call
 		}
 		if one.since.Before(call.Since) {
@@ -79,9 +79,9 @@ func (a *Air) view() []CastView {
 	defer a.mu.Unlock()
 	list := []CastView{}
 	for _, one := range a.casts {
-		cast := CastView{one.link, atHome(one.at), one.since, rounded(one.rate), len(one.viewers), []SeatView{}}
+		cast := CastView{one.link, atHome(a.node.real(one.at)), one.since, rounded(one.rate), len(one.viewers), []SeatView{}}
 		for _, who := range one.viewers {
-			cast.People = append(cast.People, SeatView{atHome(who.at), who.since})
+			cast.People = append(cast.People, SeatView{atHome(a.node.real(who.at)), who.since})
 		}
 		slices.SortFunc(cast.People, func(a, b SeatView) int { return a.Since.Compare(b.Since) })
 		list = append(list, cast)

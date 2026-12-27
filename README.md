@@ -11,7 +11,7 @@
 - **Показывает, кто подключён.** Стримеры, зрители и звонки: по какой ссылке, из дома или из интернета, давно ли и с какой скоростью. IP-адреса не показываются.
 - **Ничего не видит.** Звук и видео зашифрованы, ключей у сервера нет.
 
-Раздача стримов, работа без открытых портов и смена адреса требуют P2Call 0.15 или новее. Звонки через сервер работают и в прежних версиях.
+Раздача стримов и смена адреса требуют P2Call 0.15 или новее, а доступ из мобильной сети ко всему — 0.16. Звонки через сервер работают и в прежних версиях.
 
 ## Установка
 
@@ -83,12 +83,14 @@ docker compose exec p2call-media /p2call-media status ru
 
 Домашний сервер разгружает компьютер стримера, но не канал: из дома стрим всё равно уходит каждому зрителю отдельно. Если канал узкий, а зрителей много, берите VPS.
 
-Без открытых портов домашний сервер работает не для всего:
+Открывать порты не нужно. Приложение и сервер пробиваются друг к другу сами, в том числе из мобильной сети, и по одной дороге идёт всё: стримы, звонки, сообщения и файлы. Для этого с обеих сторон нужны свежие версии: P2Call 0.16 и сервер 0.2.
 
-- **Стримы** идут всем, кроме людей из сетей, которые меняют порт для каждого соединения. Так делают мобильные операторы и некоторые рабочие сети. Таким зрителям P2Call показывает стрим по-старому, напрямую от стримера.
-- **Звонки через сервер** доступны только в вашей домашней сети. Обычные звонки P2Call и так идут напрямую, сервер им нужен лишь в трудных сетях.
+Не выйдет это в двух случаях:
 
-Чтобы домашний сервер помогал всем и во всём, включите «Открыть порты на роутере».
+- **Обе сети мобильные** и хотя бы в одной нет IPv6. Так бывает, если сервер — телефон без Wi-Fi.
+- **Сеть не пропускает UDP.** Так делают некоторые рабочие сети.
+
+Тогда включите «Открыть порты на роутере» или поставьте сервер на VPS. Если собеседник сидит в мобильной сети, подключить сервер лучше обоим.
 
 В личных разговорах P2Call по-прежнему соединяется напрямую. Через сервер идут стримы в голосовых каналах и то, что напрямую не вышло.
 
@@ -133,4 +135,4 @@ Your own media server for [P2Call](https://github.com/BooperFlow/P2Call): a comp
 
 Paste the link into P2Call: Settings → Accounts → your base → Media server.
 
-The streamer sends the server one copy and the server hands it to every viewer. Media is end-to-end encrypted and the server has no keys. At home no open ports are needed: the server makes its way to everyone you let in. Networks that change the port for every connection, such as mobile ones, and calls relayed from outside still need open ports. Private calls stay direct whenever they can. Streams through the server, working without open ports and following address changes need P2Call 0.15 or newer.
+The streamer sends the server one copy and the server hands it to every viewer. Media is end-to-end encrypted and the server has no keys. At home no open ports are needed: the server makes its way to everyone you let in. This works from mobile networks too, for streams, calls, messages and files alike, unless both sides are on mobile networks without IPv6. Private calls stay direct whenever they can. Streams through the server and following address changes need P2Call 0.15 or newer, reaching the server from mobile networks needs 0.16.

@@ -60,7 +60,12 @@ func keysOf(link *Link) (beaconKeys, error) {
 type whereabouts struct {
 	External string `json:"external"`
 	Local    string `json:"local,omitempty"`
-	At       int64  `json:"at"`
+	Six      string `json:"six,omitempty"`
+	// Наша сеть меняет порт для каждого, кому мы пишем.
+	Hard bool `json:"hard,omitempty"`
+	// Сервер умеет прокладывать дороги.
+	Road int   `json:"road,omitempty"`
+	At   int64 `json:"at"`
 }
 
 // beaconEvent собирает подписанную запись по NIP-01.
@@ -116,7 +121,10 @@ func (n *Node) announce(conf *Config, external netip.Addr) {
 	n.telling.Lock()
 	defer n.telling.Unlock()
 	port := itoa(conf.Port)
-	place := whereabouts{External: net.JoinHostPort(external.String(), port), At: time.Now().Unix()}
+	place := whereabouts{External: net.JoinHostPort(external.String(), port), Hard: n.strict.Load(), Road: 1, At: time.Now().Unix()}
+	if six, ok := n.sixAt(); ok {
+		place.Six = six.String()
+	}
 	// Роутер мог выдать порту другой номер: снаружи виден именно он.
 	if outside := n.outside.Load(); outside != nil && outside.Addr() == external && !conf.Router {
 		place.External = outside.String()
@@ -124,7 +132,7 @@ func (n *Node) announce(conf *Config, external netip.Addr) {
 	if local.IsPrivate() {
 		place.Local = net.JoinHostPort(local.String(), port)
 	}
-	now := place.External + " " + place.Local
+	now := fmt.Sprint(place.External, place.Local, place.Six, place.Hard)
 	events, due := map[string][]byte{}, []string{}
 	for i := range conf.Links {
 		link := &conf.Links[i]
