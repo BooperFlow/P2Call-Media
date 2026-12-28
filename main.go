@@ -129,6 +129,8 @@ func serve(dir string, desk bool, ready func(*App)) error {
 	// Без базы сервер всё равно нужен: звонки идут и через него.
 	_ = app.startBase()
 	defer app.stopBase()
+	app.startPost()
+	defer app.stopPost()
 	if app.wanted() {
 		if err := app.node.start(); err != nil {
 			if !desk {

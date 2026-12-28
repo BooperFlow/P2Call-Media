@@ -42,6 +42,7 @@ type App struct {
 	keeping   sync.Mutex
 	restoring sync.Mutex
 	keeper    *Keeper
+	post      *Post
 	copyFault atomic.Value // почему не вышла последняя копия
 }
 

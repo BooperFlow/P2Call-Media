@@ -24,7 +24,7 @@ const (
 
 	roadHead  = 12 // отметка, вид, номер дороги, канал
 	roadQuiet = 45 * time.Second
-	roadMost  = 32 // дорог на одну ссылку
+	roadMost  = 256 // дорог на одну ссылку: в группе до ста человек, и у каждого их две
 )
 
 type passage struct {
@@ -36,6 +36,7 @@ type passage struct {
 	since   time.Time
 	seen    time.Time
 	base    bool // по этой ссылке ходят в базу
+	guest   bool // пришли по пропуску
 }
 
 // bee — один порт из роя: когда открыт и кому навстречу.
@@ -121,6 +122,10 @@ func (r *Roads) take(air *Air, conn *net.UDPConn, data []byte, at netip.AddrPort
 			if door := r.node.base.Load(); door != nil && one.base {
 				door.take(inside[1:], from)
 			}
+		case postMark:
+			if door := r.node.post.Load(); door != nil && !one.guest {
+				door.take(inside[1:], from)
+			}
 		default:
 			select {
 			case r.inbox <- parcel{append([]byte(nil), inside...), from}:
@@ -198,7 +203,7 @@ func (r *Roads) open(air *Air, conn *net.UDPConn, data []byte, at netip.AddrPort
 		r.last = r.last%0x0FFFFFFE + 1
 		ip := [4]byte{}
 		binary.BigEndian.PutUint32(ip[:], 0xF0000000|r.last)
-		one = &passage{session: newToken(), link: link.ID, ip: netip.AddrFrom4(ip), since: now, base: link.Base && !link.Guest}
+		one = &passage{session: newToken(), link: link.ID, ip: netip.AddrFrom4(ip), since: now, base: link.Base && !link.Guest, guest: link.Guest}
 		if r.ips[one.ip] != nil {
 			return no(refusedFull)
 		}
@@ -260,6 +265,16 @@ func (r *Roads) real(at netip.AddrPort) netip.AddrPort {
 		return one.at
 	}
 	return at
+}
+
+// linkAt — чья это дорога.
+func (r *Roads) linkAt(ip netip.Addr) string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if one := r.ips[ip]; one != nil && !one.guest {
+		return one.link
+	}
+	return ""
 }
 
 func (r *Roads) forget(one *passage) {

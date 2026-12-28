@@ -37,10 +37,15 @@ const (
 
 // burrow — дорога глазами QUIC.
 type burrow struct {
+	mark  byte
 	roads atomic.Pointer[Roads]
 	inbox chan parcel
 	done  chan struct{}
 	once  sync.Once
+}
+
+func newBurrow(mark byte) *burrow {
+	return &burrow{mark: mark, inbox: make(chan parcel, 2048), done: make(chan struct{})}
 }
 
 func (b *burrow) ReadFrom(data []byte) (int, net.Addr, error) {
@@ -56,7 +61,7 @@ func (b *burrow) WriteTo(data []byte, to net.Addr) (int, error) {
 	at, ok := to.(*net.UDPAddr)
 	if roads := b.roads.Load(); ok && roads != nil {
 		place := at.AddrPort()
-		roads.write(append([]byte{baseMark}, data...), netip.AddrPortFrom(place.Addr().Unmap(), place.Port()))
+		roads.write(append([]byte{b.mark}, data...), netip.AddrPortFrom(place.Addr().Unmap(), place.Port()))
 	}
 	return len(data), nil
 }
@@ -84,9 +89,7 @@ type Keeper struct {
 	base   *Base
 	print  string // отпечаток сертификата
 	burrow *burrow
-	web    *http.Server
-	quic   *quic.Listener
-	stop   context.CancelFunc
+	stop   func()
 }
 
 func (b *Base) certificate() (tls.Certificate, error) {
@@ -127,7 +130,7 @@ func openKeeper(dir string) (*Keeper, error) {
 	if err != nil {
 		return nil, err
 	}
-	k := &Keeper{base: base, burrow: &burrow{inbox: make(chan parcel, 2048), done: make(chan struct{})}}
+	k := &Keeper{base: base, burrow: newBurrow(baseMark)}
 	cert, err := base.certificate()
 	if err != nil {
 		base.close()
@@ -135,42 +138,57 @@ func openKeeper(dir string) (*Keeper, error) {
 	}
 	sum := sha256.Sum256(cert.Certificate[0])
 	k.print = base64.RawURLEncoding.EncodeToString(sum[:])
-	// Буферы у нас свои, и просить систему не о чем.
-	_ = os.Setenv("QUIC_GO_DISABLE_RECEIVE_BUFFER_WARNING", "true")
-	transport := &quic.Transport{Conn: k.burrow}
-	// После перезапуска приложения сразу узнают, что прежнего соединения больше нет.
-	if key := base.about("cert_key"); key != nil {
-		reset := quic.StatelessResetKey(sha256.Sum256(append([]byte("p2call base reset"), key...)))
-		transport.StatelessResetKey = &reset
-	}
-	k.quic, err = transport.Listen(&tls.Config{
-		Certificates: []tls.Certificate{cert}, NextProtos: []string{baseProtocol}, MinVersion: tls.VersionTLS13,
-	}, &quic.Config{
-		MaxIdleTimeout: 60 * time.Second, HandshakeIdleTimeout: 10 * time.Second, MaxIncomingStreams: baseStreams,
-		MaxIncomingUniStreams: -1, InitialPacketSize: 1200, DisablePathMTUDiscovery: true,
-	})
+	conf := &tls.Config{Certificates: []tls.Certificate{cert}, NextProtos: []string{baseProtocol}, MinVersion: tls.VersionTLS13}
+	k.stop, err = k.burrow.open(conf, base.about("cert_key"), base.handler())
 	if err != nil {
 		base.close()
 		return nil, err
 	}
-	ctx, stop := context.WithCancel(context.Background())
-	k.stop = func() {
-		stop()
-		// Сначала дорога: иначе QUIC ждал бы с неё ещё одного пакета.
-		_ = k.burrow.Close()
-		_ = transport.Close()
-	}
-	streams := &streams{ready: make(chan net.Conn), done: ctx.Done()}
-	k.web = &http.Server{Handler: base.handler(), ReadHeaderTimeout: 20 * time.Second, IdleTimeout: 2 * time.Minute, MaxHeaderBytes: 16 << 10}
-	go func() { _ = k.web.Serve(streams) }()
-	go k.accept(ctx, streams)
 	return k, nil
 }
 
-func (k *Keeper) accept(ctx context.Context, streams *streams) {
+type streamKey struct{}
+
+// open пускает по дороге тех, кто говорит на этом протоколе; `handler` отвечает им по HTTP.
+func (b *burrow) open(conf *tls.Config, reset []byte, handler http.Handler) (stop func(), err error) {
+	// Буферы у нас свои, и просить систему не о чем.
+	_ = os.Setenv("QUIC_GO_DISABLE_RECEIVE_BUFFER_WARNING", "true")
+	transport := &quic.Transport{Conn: b}
+	// После перезапуска приложения сразу узнают, что прежнего соединения больше нет.
+	if reset != nil {
+		key := quic.StatelessResetKey(sha256.Sum256(append([]byte("p2call base reset"), reset...)))
+		transport.StatelessResetKey = &key
+	}
+	listener, err := transport.Listen(conf, &quic.Config{
+		MaxIdleTimeout: 60 * time.Second, HandshakeIdleTimeout: 10 * time.Second, MaxIncomingStreams: baseStreams,
+		MaxIncomingUniStreams: -1, InitialPacketSize: 1200, DisablePathMTUDiscovery: true,
+	})
+	if err != nil {
+		return nil, err
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	streams := &streams{ready: make(chan net.Conn), done: ctx.Done()}
+	web := &http.Server{
+		Handler: handler, ReadHeaderTimeout: 20 * time.Second, IdleTimeout: 2 * time.Minute, MaxHeaderBytes: 16 << 10,
+		ConnContext: func(ctx context.Context, conn net.Conn) context.Context {
+			return context.WithValue(ctx, streamKey{}, conn)
+		},
+	}
+	go func() { _ = web.Serve(streams) }()
+	go b.accept(ctx, listener, streams)
+	return func() {
+		cancel()
+		// Сначала дорога: иначе QUIC ждал бы с неё ещё одного пакета.
+		_ = b.Close()
+		_ = transport.Close()
+		_ = web.Close()
+	}, nil
+}
+
+func (b *burrow) accept(ctx context.Context, listener *quic.Listener, streams *streams) {
 	var guests atomic.Int32
 	for {
-		conn, err := k.quic.Accept(ctx)
+		conn, err := listener.Accept(ctx)
 		if err != nil {
 			return
 		}
@@ -187,7 +205,7 @@ func (k *Keeper) accept(ctx context.Context, streams *streams) {
 					return
 				}
 				select {
-				case streams.ready <- &stream{one, conn, k.burrow}:
+				case streams.ready <- &stream{one, conn, b}:
 				case <-ctx.Done():
 					return
 				}
@@ -198,7 +216,6 @@ func (k *Keeper) accept(ctx context.Context, streams *streams) {
 
 func (k *Keeper) close() {
 	k.stop() // пока вход открыт, HTTP не закроется
-	_ = k.web.Close()
 	k.base.close()
 }
 

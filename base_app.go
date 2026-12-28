@@ -3,6 +3,7 @@ package main
 import (
 	"net/http"
 	"slices"
+	"sync/atomic"
 )
 
 // Включение базы и всё, что её владелец делает на панели.
@@ -186,11 +187,29 @@ func (a *App) baseRoutes(api *http.ServeMux) {
 }
 
 // carry пускает на дорогу пакеты базы; nil — больше не пускает.
-func (n *Node) carry(base *burrow) {
+func (n *Node) carry(base *burrow) { n.attach(&n.base, base) }
+
+func (n *Node) attach(place *atomic.Pointer[burrow], door *burrow) {
 	n.mu.Lock()
 	defer n.mu.Unlock()
-	n.base.Store(base)
-	if base != nil && n.front != nil {
-		base.roads.Store(n.front.roads)
+	place.Store(door)
+	if door != nil && n.front != nil {
+		door.roads.Store(n.front.roads)
+	}
+}
+
+// startPost открывает почту групп. Без неё сервер тоже полезен, поэтому ошибка — только строка в журнале.
+func (a *App) startPost() {
+	post, err := openPost(a.dir, a.node)
+	if err != nil {
+		a.log.add("failed", err.Error())
+		return
+	}
+	a.post = post
+}
+
+func (a *App) stopPost() {
+	if a.post != nil {
+		a.post.close()
 	}
 }

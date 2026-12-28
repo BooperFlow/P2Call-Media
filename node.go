@@ -28,6 +28,7 @@ type Node struct {
 	relays map[int]*relay
 	router *router
 	base   atomic.Pointer[burrow] // вход в базу, если она включена
+	post   atomic.Pointer[burrow] // и в почту групп
 
 	external atomic.Pointer[netip.Addr]
 	// Как порт сервера виден из интернета и одинаков ли он для всех: тогда к нам можно пробиться и без
@@ -117,8 +118,10 @@ func (n *Node) start() error {
 		return err
 	}
 	n.server, n.front = server, listener
-	if base := n.base.Load(); base != nil {
-		base.roads.Store(listener.roads)
+	for _, door := range []*burrow{n.base.Load(), n.post.Load()} {
+		if door != nil {
+			door.roads.Store(listener.roads)
+		}
 	}
 	n.quiet = make(chan struct{})
 	go listener.air.work(n.quiet)

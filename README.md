@@ -73,6 +73,15 @@ docker compose exec p2call-media /p2call-media status ru
 
 Каждому, кому вы даёте сервер, создайте свою ссылку: её можно отозвать, не трогая остальных. Зрителям стрима ссылка не нужна, их пускает сам стример.
 
+## Группа без базы
+
+Каналы и голос на компанию работают в P2Call и без базы данных, а сервер делает такую группу удобнее: сообщения ждут на нём тех, кого нет в сети, и участники могут не видеть IP-адресов друг друга. Включать здесь ничего не нужно.
+
+1. Создайте на панели отдельную ссылку для группы.
+2. В P2Call откройте «О группе» → «Медиасервер группы» → «Подключить» и вставьте её. Остальные участники получат её сами.
+
+Нужны P2Call Media 0.5.0 и P2Call 0.19.0 или новее. Письма лежат зашифрованными до недели и занимают не больше 128 МБ на ссылку. Прочесть их сервер не может. Если удалить ссылку, письма по ней исчезнут.
+
 ## База данных
 
 Базой для аккаунтов может быть сам сервер, тогда Supabase не нужен.
@@ -170,6 +179,8 @@ Your own media server for [P2Call](https://github.com/BooperFlow/P2Call): a comp
   Then `sudo p2call-media` opens the menu.
 
 **Database.** The server can also hold accounts, contacts and channels, so you do not need Supabase: press “Turn on the database” and send friends the connection code. No ports, domain or certificates are needed, and the code already includes the media server. Save a copy now and then: you can restore it on another device and the code stays the same. Needs P2Call 0.18 or newer.
+
+**Groups without a database.** Create a separate link for a P2Call group and paste it in P2Call: About the group → Group media server. Encrypted messages then wait on the server for members who are offline, and members can hide their IP addresses from each other. Needs P2Call 0.19 or newer.
 
 Paste the link into P2Call: Settings → Accounts → your base → Media server.
 
