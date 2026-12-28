@@ -30,6 +30,9 @@ func (a *App) startBase() error {
 	}
 	keeper.base.open = func() bool { return !a.store.get().BaseClosed }
 	keeper.base.ice = a.baseIce
+	if err := a.noteCard(keeper.base); err != nil {
+		a.log.add("failed", err.Error())
+	}
 	a.keeper = keeper
 	a.node.carry(keeper.burrow)
 	a.log.add("log_base_on", "")
@@ -166,20 +169,6 @@ func (a *App) baseView() *BaseView {
 		view.Code = drawCode(view.Text)
 	}
 	return view
-}
-
-// baseCopy отдаёт файл базы целиком: его кладут в папку программы на другом компьютере.
-func (a *App) baseCopy(w http.ResponseWriter, _ *http.Request) {
-	keeper, err := a.running()
-	if err != nil {
-		reply(w, nil, err)
-		return
-	}
-	w.Header().Set("Content-Type", "application/octet-stream")
-	w.Header().Set("Cache-Control", "no-store")
-	if err := keeper.base.writeTo(w); err != nil {
-		a.log.add("failed", err.Error())
-	}
 }
 
 func (a *App) baseRoutes(api *http.ServeMux) {

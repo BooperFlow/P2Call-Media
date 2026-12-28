@@ -53,6 +53,20 @@ async function ask(path, body) {
   return answer;
 }
 
+/** Чем кончилось дело с копией базы. Android зовёт это сам: файлы на телефоне выбирает приложение. */
+window.copyDone = async (saved, fault) => {
+  notice(t(fault || (saved ? "base_saved" : "base_restored")));
+  if (!fault) { state = await ask("state"); draw(true); }
+};
+
+/** Просит файл и ставит его на место базы. */
+function restore() {
+  h("input", { type: "file", accept: ".db", onchange: async ({ target }) => {
+    const got = await fetch("/api/base/restore", { method: "POST", headers: { Authorization: `Bearer ${sessionStorage.token}` }, body: target.files[0] });
+    window.copyDone(false, got.ok ? "" : (await got.json()).fault);
+  } }).click();
+}
+
 /** Выполняет действие и показывает, что вышло. */
 async function act(path, body, done) {
   try {
@@ -186,7 +200,8 @@ function base() {
     if (!on && !confirm(t("sure_base_off"))) return draw(true);
     await act("base/power", { on }, on && t("base_ready"));
   };
-  if (!own.on) return h("section.block", null, h("h2", null, t("base")), h("p.soft", null, t("base_what")), h("div", null, button(t("base_turn_on"), () => turn(true), "main")));
+  if (!own.on) return h("section.block", null, h("h2", null, t("base")), h("p.soft", null, t("base_what")), h("div.row", null, button(t("base_turn_on"), () => turn(true), "main"),
+    button(t("base_restore"), () => window.Phone ? window.Phone.openBase() : restore(), "quiet")));
   const reset = async (one) => {
     if (!confirm(t("sure_reset"))) return;
     try {
@@ -201,7 +216,7 @@ function base() {
     const got = await fetch("/api/base/copy", { headers: { Authorization: `Bearer ${sessionStorage.token}` } });
     if (!got.ok) return notice(t("base_failed"));
     const file = URL.createObjectURL(await got.blob());
-    h("a", { href: file, download: "base.db" }).click();
+    h("a", { href: file, download: `p2call-base-${new Date().toISOString().slice(0, 10)}.db` }).click();
     setTimeout(() => URL.revokeObjectURL(file), 60000);
   };
   const seen = (one) => new Date(one.seen).getFullYear() > 2000 ? `${t("seen")} ${new Date(one.seen).toLocaleDateString(lang)}` : t("never");
@@ -224,7 +239,9 @@ function base() {
     view.reset && h("article.link", null, h("p", null, `${t("reset_done")} ${view.reset.login}:`), h("code.text", null, view.reset.password), h("p.soft", null, t("reset_note")),
       h("div.row", null, button(t("copy"), () => copy(view.reset.password), "main"), button(t("done"), () => { view.reset = null; draw(true); }))),
     view.people && h("ul", null, own.people.map(person)),
-    !window.Phone && h("div", null, h("p.soft", null, t("base_copy_note")), button(t("base_copy"), save, "quiet")));
+    h("div", null, h("p.soft", null, t("base_copy_note")), h("div.row", null,
+      button(t("base_copy"), () => window.Phone ? window.Phone.saveBase() : save(), "quiet"),
+      button(t("base_restore"), () => confirm(t("sure_restore")) && (window.Phone ? window.Phone.openBase() : restore()), "quiet"))));
 }
 
 const field = (name, text, props, note) => h("label.field", null, h("span", null, text), h("input", { name, autocomplete: "off", spellcheck: false, ...props }), note && h("small", null, note));

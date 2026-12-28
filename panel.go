@@ -39,8 +39,9 @@ type App struct {
 	desk *Desk
 	quit context.CancelFunc
 
-	keeping sync.Mutex
-	keeper  *Keeper
+	keeping   sync.Mutex
+	restoring sync.Mutex
+	keeper    *Keeper
 }
 
 // Door — где панель и чем её открыть. Лежит в файле, который может читать только владелец.
@@ -104,6 +105,7 @@ func (a *App) handler() http.Handler {
 		a.desk.routes(api)
 	}
 	mux.Handle("/api/", http.MaxBytesHandler(api, 1<<16))
+	mux.HandleFunc("POST /api/base/restore", a.baseRestore)
 	return a.guard(mux)
 }
 

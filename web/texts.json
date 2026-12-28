@@ -832,12 +832,36 @@
   "en": "Delete this account for good:"
  },
  "base_copy": {
-  "ru": "Скачать копию базы",
-  "en": "Download a copy of the database"
+  "ru": "Сохранить копию",
+  "en": "Save a copy"
  },
  "base_copy_note": {
-  "ru": "Копия пригодится, если сменится компьютер. В ней нет паролей и переписки, но хранить её стоит как личное.",
-  "en": "Keep a copy in case the computer changes. It has no passwords or chats, but treat it as private."
+  "ru": "Копия пригодится, если компьютер или телефон сломается. Базу можно перенести: включите её из копии на другом устройстве, а здесь выключите. Вставлять новый код друзьям не придётся. Паролей и переписки в копии нет, но с ней можно выдать себя за вашу базу, поэтому никому её не давайте.",
+  "en": "Keep a copy in case the computer or phone breaks. You can also move the database: restore the copy on another device and turn it off here. Friends will not need a new code. The copy has no passwords or chats, but whoever holds it can pose as your database, so give it to no one."
+ },
+ "base_restore": {
+  "ru": "Вернуть из копии",
+  "en": "Restore from a copy"
+ },
+ "sure_restore": {
+  "ru": "Заменить базу копией? Аккаунты, заведённые после неё, пропадут.",
+  "en": "Replace the database with the copy? Accounts created since then will be gone."
+ },
+ "base_restored": {
+  "ru": "База восстановлена",
+  "en": "The database is restored"
+ },
+ "base_saved": {
+  "ru": "Копия сохранена",
+  "en": "The copy is saved"
+ },
+ "copy_bad": {
+  "ru": "Это не копия базы P2Call, или файл повреждён",
+  "en": "This is not a copy of a P2Call database, or the file is damaged"
+ },
+ "no_account": {
+  "ru": "Такого аккаунта уже нет",
+  "en": "This account no longer exists"
  },
  "base_failed": {
   "ru": "База не открылась. Возможно, её файл занят другой программой",

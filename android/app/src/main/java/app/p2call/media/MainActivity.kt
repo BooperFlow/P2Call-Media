@@ -27,6 +27,9 @@ import android.widget.TextView
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import kotlin.concurrent.thread
 import org.json.JSONObject
 
@@ -156,12 +159,75 @@ class MainActivity : Activity() {
         return place + "#" + door.getString("token")
     }
 
+    /** Копия базы: место для неё или готовый файл человек выбирает в окне Android. */
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(request: Int, result: Int, data: Intent?) {
+        super.onActivityResult(request, result, data)
+        val file = data?.data ?: return
+        if (result != RESULT_OK || request != SAVE && request != OPEN) return
+        thread {
+            val fault = runCatching { if (request == SAVE) saveBase(file) else openBase(file) }.getOrDefault("failed")
+            main.post { if (!isDestroyed) web.evaluateJavascript("copyDone(${request == SAVE}, '${fault.filter { it in 'a'..'z' || it == '_' }}')", null) }
+        }
+    }
+
+    private fun panel(path: String): HttpURLConnection {
+        val door = JSONObject(File(ServerService.dir(this), "panel.json").readText())
+        val ask = URL("http://${door.getString("address")}/api/$path").openConnection() as HttpURLConnection
+        ask.setRequestProperty("Authorization", "Bearer ${door.getString("token")}")
+        ask.connectTimeout = 3000
+        return ask
+    }
+
+    private fun saveBase(file: Uri): String {
+        val ask = panel("base/copy")
+        try {
+            if (ask.responseCode != 200) return "failed"
+            // «wt»: если выбрали прежний файл, от него не должно остаться хвоста.
+            contentResolver.openOutputStream(file, "wt")!!.use { ask.inputStream.copyTo(it) }
+        } finally {
+            ask.disconnect()
+        }
+        return ""
+    }
+
+    private fun openBase(file: Uri): String {
+        val ask = panel("base/restore")
+        try {
+            ask.requestMethod = "POST"
+            ask.doOutput = true
+            ask.setChunkedStreamingMode(0)
+            contentResolver.openInputStream(file)!!.use { from -> ask.outputStream.use { from.copyTo(it) } }
+            if (ask.responseCode == 200) return ""
+            return JSONObject(ask.errorStream.bufferedReader().readText()).optString("fault", "failed")
+        } finally {
+            ask.disconnect()
+        }
+    }
+
+    private companion object {
+        const val SAVE = 2
+        const val OPEN = 3
+    }
+
     /** Чего страница сама не может. */
     private inner class Phone {
         @JavascriptInterface
         fun share(text: String) {
             val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
             startActivity(Intent.createChooser(send, null))
+        }
+
+        @JavascriptInterface
+        fun saveBase() {
+            val name = "p2call-base-${SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())}.db"
+            val pick = Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+            startActivityForResult(pick.setType("application/octet-stream").putExtra(Intent.EXTRA_TITLE, name), SAVE)
+        }
+
+        @JavascriptInterface
+        fun openBase() {
+            startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), OPEN)
         }
 
         /** Разрешена ли работа в фоне без ограничений. */

@@ -22,7 +22,7 @@ func TestBaseServe(t *testing.T) {
 	t.Fatal(http.ListenAndServe(place, base.handler()))
 }
 
-// TestStrictBase — роль для tests/strict.sh и для crates/core/tests/home.rs: весь сервер с базой.
+// TestBaseAtHome — роль для tests/strict.sh: весь сервер с базой.
 // Код подключения ложится в файл.
 func TestBaseAtHome(t *testing.T) {
 	file := os.Getenv("P2CALL_BASE_CODE")

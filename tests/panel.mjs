@@ -208,8 +208,19 @@ try {
     await until(`document.querySelector(".text.long")?.textContent.startsWith("p2call1.") && !document.querySelector(".text.long").textContent.includes(${JSON.stringify(Buffer.from(own.password).toString("base64url").slice(2, 12))})`);
     assert.notEqual((await config()).links[1].password, own.password);
     const copy = await fetch(`http://${server.address}/api/base/copy`, { headers: { Authorization: `Bearer ${server.token}` } });
-    assert.ok(copy.ok && (await copy.arrayBuffer()).byteLength > 1000);
+    const saved = await copy.arrayBuffer();
+    assert.ok(copy.ok && saved.byteLength > 1000);
     assert.equal((await fetch(`http://${server.address}/api/base/copy`)).status, 401);
+    const before = (await config()).links[1];
+    const restore = (body) => fetch(`http://${server.address}/api/base/restore`, { method: "POST", headers: { Authorization: `Bearer ${server.token}` }, body });
+    for (const bad of [new Uint8Array(0), new Uint8Array(9000), saved.slice(0, saved.byteLength / 2)]) assert.equal((await (await restore(bad)).json()).fault, "copy_bad");
+    await run(`(window.confirm = () => true, true)`);
+    await click("Сменить код");
+    await sleep(500);
+    assert.notEqual((await config()).links[1].password, before.password);
+    assert.equal((await restore(saved)).status, 200);
+    assert.equal((await config()).links[1].password, before.password);
+    await has("Вернуть из копии");
   });
   await test("телефон", async () => {
     await go(page, [360, 740]);
