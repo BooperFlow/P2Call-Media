@@ -38,6 +38,8 @@ type Link struct {
 	Month uint64 `json:"month"`
 	// Это не сама ссылка, а временный пропуск по ней.
 	Guest bool `json:"-"`
+	// Ссылка из кода подключения к базе: по ней ходят и в базу, и за звонками.
+	Base bool `json:"base,omitempty"`
 }
 
 // Config лежит на диске целиком. В нём пароли, поэтому читать файл может только его владелец.
@@ -63,6 +65,10 @@ type Config struct {
 	// Local — сервер нужен и на этом компьютере, а не только на других. Имеет смысл в программе
 	// с окном; в контейнере сервер работает всегда.
 	Local bool `json:"local"`
+	// База данных в этой же программе.
+	Base       bool   `json:"base"`
+	BaseClosed bool   `json:"base_closed"` // новых аккаунтов не заводить
+	BaseTitle  string `json:"base_title"`
 }
 
 type Store struct {

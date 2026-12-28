@@ -734,5 +734,141 @@
  "refused": {
   "ru": "Неверных входов",
   "en": "Refused sign-ins"
+ },
+ "base": {
+  "ru": "База данных",
+  "en": "Database"
+ },
+ "base_what": {
+  "ru": "Своя база для P2Call прямо в этой программе: аккаунты, серверы, каналы. Ни сайта, ни домена, ни открытых портов не нужно. Включите её и отправьте друзьям один код.",
+  "en": "Your own P2Call database inside this program: accounts, servers, channels. No site, domain or open ports needed. Turn it on and send your friends one code."
+ },
+ "base_turn_on": {
+  "ru": "Включить базу",
+  "en": "Turn the database on"
+ },
+ "base_ready": {
+  "ru": "База работает. Отправьте код друзьям",
+  "en": "The database works. Send the code to your friends"
+ },
+ "base_works": {
+  "ru": "База работает",
+  "en": "The database is on"
+ },
+ "base_code": {
+  "ru": "Код подключения",
+  "en": "Connection code"
+ },
+ "base_code_note": {
+  "ru": "Вставьте его в P2Call: «Добавить базу» → «Код подключения». Он один для всех и сразу подключает и звонки через этот сервер. Давайте его только своим.",
+  "en": "Paste it into P2Call: Add a base → Connection code. The same code works for everyone and also turns on calls through this server. Give it only to people you know."
+ },
+ "renew_code": {
+  "ru": "Сменить код",
+  "en": "Change the code"
+ },
+ "sure_renew_code": {
+  "ru": "Прежний код перестанет работать, и всем придётся вставить новый. Аккаунты и переписка останутся. Сменить?",
+  "en": "The old code will stop working and everyone will need the new one. Accounts and chats stay. Change it?"
+ },
+ "sure_base_off": {
+  "ru": "Пока база выключена, никто не сможет войти и написать через неё. Всё, что в ней есть, сохранится. Выключить?",
+  "en": "While the database is off, nobody can sign in or write through it. Everything in it is kept. Turn it off?"
+ },
+ "base_open": {
+  "ru": "Пускать новых",
+  "en": "Let new people in"
+ },
+ "base_open_note": {
+  "ru": "Выключите, когда все свои завели аккаунты: тогда и с кодом новый аккаунт не создать.",
+  "en": "Turn this off once everyone has an account: then even the code will not create a new one."
+ },
+ "base_title": {
+  "ru": "Название базы",
+  "en": "Database name"
+ },
+ "base_title_hint": {
+  "ru": "Например, «Друзья»",
+  "en": "For example, Friends"
+ },
+ "accounts": {
+  "ru": "Аккаунты",
+  "en": "Accounts"
+ },
+ "show": {
+  "ru": "Показать",
+  "en": "Show"
+ },
+ "hide": {
+  "ru": "Скрыть",
+  "en": "Hide"
+ },
+ "seen": {
+  "ru": "был здесь",
+  "en": "seen"
+ },
+ "reset": {
+  "ru": "Сбросить пароль",
+  "en": "Reset password"
+ },
+ "sure_reset": {
+  "ru": "Человек выйдет на всех устройствах и войдёт с временным паролем. Сбросить?",
+  "en": "They will be signed out everywhere and will sign in with a temporary password. Reset it?"
+ },
+ "reset_done": {
+  "ru": "Временный пароль для",
+  "en": "Temporary password for"
+ },
+ "reset_note": {
+  "ru": "Передайте его лично. После входа пароль лучше сменить. Больше он здесь не появится.",
+  "en": "Hand it over in person. It is best to change it after signing in. It will not be shown again."
+ },
+ "remove_person": {
+  "ru": "Удалить",
+  "en": "Delete"
+ },
+ "sure_person": {
+  "ru": "Удалить аккаунт насовсем:",
+  "en": "Delete this account for good:"
+ },
+ "base_copy": {
+  "ru": "Скачать копию базы",
+  "en": "Download a copy of the database"
+ },
+ "base_copy_note": {
+  "ru": "Копия пригодится, если сменится компьютер. В ней нет паролей и переписки, но хранить её стоит как личное.",
+  "en": "Keep a copy in case the computer changes. It has no passwords or chats, but treat it as private."
+ },
+ "base_failed": {
+  "ru": "База не открылась. Возможно, её файл занят другой программой",
+  "en": "The database did not open. Another program may be using its file"
+ },
+ "base_is_off": {
+  "ru": "База выключена",
+  "en": "The database is off"
+ },
+ "log_base_on": {
+  "ru": "База включена",
+  "en": "The database is on"
+ },
+ "log_base_off": {
+  "ru": "База выключена",
+  "en": "The database is off"
+ },
+ "log_base_failed": {
+  "ru": "База не открылась:",
+  "en": "The database did not open:"
+ },
+ "online": {
+  "ru": "на связи",
+  "en": "online"
+ },
+ "menu_base": {
+  "ru": "База данных: включить или настроить",
+  "en": "Database: turn on or set up"
+ },
+ "menu_base_off": {
+  "ru": "Выключить базу",
+  "en": "Turn the database off"
  }
 }

@@ -24,7 +24,7 @@ func guestOf(link *Link, day int64) Link {
 	user := link.User + "~" + strconv.FormatInt(day, 10)
 	mac := hmac.New(sha256.New, []byte(link.Password))
 	mac.Write([]byte("p2call guest" + user))
-	return Link{ID: link.ID, Name: link.Name, User: user, Password: hex.EncodeToString(mac.Sum(nil)[:16]), Guest: true}
+	return Link{ID: link.ID, Name: link.Name, User: user, Password: hex.EncodeToString(mac.Sum(nil)[:16]), Guest: true, Base: link.Base}
 }
 
 func cutLast(text, mark string) (before, after string, ok bool) {

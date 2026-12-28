@@ -181,6 +181,36 @@ try {
     await send("browsingContext.setViewport", { context, viewport: { width: 360, height: 740 } });
     await shot("guests-phone");
   });
+  await test("база включается одним нажатием, вторым копируется код", async () => {
+    await go(page);
+    await click("Включить базу");
+    await until(`document.querySelector(".text.long")?.textContent.startsWith("p2call1.")`);
+    const code = JSON.parse(Buffer.from((await run(`document.querySelector(".text.long").textContent`)).slice(8), "base64url"));
+    const { links, base } = await config();
+    const [, own] = links;
+    assert.ok(base && own.base && links.length === 2);
+    assert.ok(code.u.startsWith(`p2call://${own.user}:${own.password}@`) && code.k && code.c.length === 43);
+    assert.equal(await run(`[...document.querySelectorAll(".link h3")].filter((e) => e.textContent === "Основная ссылка").length`), 1);
+    await click("QR-код");
+    await until(`document.querySelector(".qr path")?.getAttribute("d").length > 1000`);
+    await write("input[name=base_title]", "Друзья");
+    await click("Сохранить", "form");
+    await until(`document.querySelector("#notice").textContent === "Готово"`);
+    assert.equal((await config()).base_title, "Друзья");
+    await run(`void document.querySelectorAll("label.switch input")[2].click()`);
+    await until(`!document.querySelectorAll("label.switch input")[2].checked`);
+    await sleep(300);
+    assert.equal((await config()).base_closed, true);
+    await shot("base");
+    await send("browsingContext.setViewport", { context, viewport: { width: 360, height: 740 } });
+    await shot("base-phone");
+    await click("Сменить код");
+    await until(`document.querySelector(".text.long")?.textContent.startsWith("p2call1.") && !document.querySelector(".text.long").textContent.includes(${JSON.stringify(Buffer.from(own.password).toString("base64url").slice(2, 12))})`);
+    assert.notEqual((await config()).links[1].password, own.password);
+    const copy = await fetch(`http://${server.address}/api/base/copy`, { headers: { Authorization: `Bearer ${server.token}` } });
+    assert.ok(copy.ok && (await copy.arrayBuffer()).byteLength > 1000);
+    assert.equal((await fetch(`http://${server.address}/api/base/copy`)).status, 401);
+  });
   await test("телефон", async () => {
     await go(page, [360, 740]);
     await has("Настройки");
@@ -193,13 +223,14 @@ try {
     await click("Русский");
   });
   await test("меню в терминале", async () => {
-    const said = execFileSync(program, ["menu", "ru"], { env: server.env, input: "2\nПапа\n9\n\n10\n10\n11\n\n0\n", encoding: "utf8" });
+    const said = execFileSync(program, ["menu", "ru"], { env: server.env, input: "2\nПапа\n9\n\n10\n10\n11\n\n12\n4\n12\n0\n", encoding: "utf8" });
     assert.match(said, /Папа/);
     assert.match(said, /Сервер запущен/);
     assert.match(said, /○ Сервер выключен/);
     assert.match(said, /Сейчас подключены\s+Никого/);
     assert.match(execFileSync(program, ["who", "ru"], { env: server.env, encoding: "utf8" }), /Никого/);
-    assert.equal((await config()).links[1].name, "Папа");
+    assert.match(said, /База работает\. Отправьте код/);
+    assert.ok((await config()).base && (await config()).links.some((one) => one.name === "Папа"));
   });
 
   server.child.kill();

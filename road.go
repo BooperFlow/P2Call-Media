@@ -35,6 +35,13 @@ type passage struct {
 	at      netip.AddrPort
 	since   time.Time
 	seen    time.Time
+	base    bool // по этой ссылке ходят в базу
+}
+
+// bee — один порт из роя: когда открыт и кому навстречу.
+type bee struct {
+	opened time.Time
+	to     netip.AddrPort
 }
 
 type parcel struct {
@@ -51,7 +58,7 @@ type Roads struct {
 	all   map[token]*passage
 	ips   map[netip.Addr]*passage
 	last  uint32
-	extra map[*net.UDPConn]time.Time
+	extra map[*net.UDPConn]bee
 	six   *net.UDPConn
 
 	inbox chan parcel
@@ -62,7 +69,7 @@ type Roads struct {
 func newRoads(node *Node, main *net.UDPConn) *Roads {
 	return &Roads{
 		node: node, main: main, all: map[token]*passage{}, ips: map[netip.Addr]*passage{},
-		extra: map[*net.UDPConn]time.Time{}, inbox: make(chan parcel, 1024), done: make(chan struct{}),
+		extra: map[*net.UDPConn]bee{}, inbox: make(chan parcel, 1024), done: make(chan struct{}),
 	}
 }
 
@@ -107,13 +114,18 @@ func (r *Roads) take(air *Air, conn *net.UDPConn, data []byte, at netip.AddrPort
 			return true
 		}
 		from := netip.AddrPortFrom(one.ip, binary.BigEndian.Uint16(data[10:]))
-		if inside := data[roadHead:]; inside[0] != airMark {
+		switch inside := data[roadHead:]; inside[0] {
+		case airMark:
+			air.take(inside, from)
+		case baseMark:
+			if door := r.node.base.Load(); door != nil && one.base {
+				door.take(inside[1:], from)
+			}
+		default:
 			select {
 			case r.inbox <- parcel{append([]byte(nil), inside...), from}:
 			default: // очередь полна: UDP имеет право терять
 			}
-		} else {
-			air.take(inside, from)
 		}
 		return true
 	case airKeep, airEnd:
@@ -180,22 +192,43 @@ func (r *Roads) open(air *Air, conn *net.UDPConn, data []byte, at netip.AddrPort
 		}
 	}
 	if one == nil {
-		if mine >= roadMost {
+		if most := roadsFor(&link); mine >= most {
 			return no(refusedFull)
 		}
 		r.last = r.last%0x0FFFFFFE + 1
 		ip := [4]byte{}
 		binary.BigEndian.PutUint32(ip[:], 0xF0000000|r.last)
-		one = &passage{session: newToken(), link: link.ID, ip: netip.AddrFrom4(ip), since: now}
+		one = &passage{session: newToken(), link: link.ID, ip: netip.AddrFrom4(ip), since: now, base: link.Base && !link.Guest}
 		if r.ips[one.ip] != nil {
 			return no(refusedFull)
 		}
 		r.all[one.session], r.ips[one.ip] = one, one
 	}
 	one.conn, one.at, one.seen = conn, at, now
+	// Встретились: остальной рой больше не нужен, а место в нём ждёт следующего.
+	if met, ok := r.extra[conn]; ok {
+		busy := map[*net.UDPConn]bool{}
+		for _, road := range r.all {
+			busy[road.conn] = true
+		}
+		for other, bee := range r.extra {
+			if !busy[other] && bee.to == met.to {
+				delete(r.extra, other)
+				other.Close()
+			}
+		}
+	}
 	external, local := r.node.addresses()
 	said := note(airRoaded, nonce, one.session[:], fourAndTwo(external.Addr(), int(external.Port())), fourAndTwo(local.Addr(), int(local.Port())))
 	return append(said, seal([]byte(link.Password), said)...)
+}
+
+// roadsFor: код базы один на всех, и у каждого по нему две дороги — к базе и к медиасерверу.
+func roadsFor(link *Link) int {
+	if link.Base {
+		return 2 * baseGuests
+	}
+	return roadMost
 }
 
 // write отправляет по дороге, если адрес — её канал.
@@ -257,8 +290,8 @@ func (r *Roads) sweep(now time.Time) {
 		}
 		used[one.conn] = true
 	}
-	for conn, opened := range r.extra {
-		if !used[conn] && now.Sub(opened) > swarmLives {
+	for conn, one := range r.extra {
+		if !used[conn] && now.Sub(one.opened) > swarmLives {
 			delete(r.extra, conn)
 			conn.Close()
 		}
@@ -347,6 +380,7 @@ const (
 	swarmSize   = 192
 	swarmTimes  = 5
 	swarmLives  = 20 * time.Second
+	swarms      = 4 // скольким людям сразу
 	sprayAtOnce = 2
 )
 
@@ -410,8 +444,14 @@ func (n *Node) swarm(places []netip.AddrPort) {
 	}
 	r := door.roads
 	r.mu.Lock()
-	// Прошлый рой ещё ждёт: человек лишь повторил просьбу.
-	if len(r.extra) >= 2*swarmSize {
+	for _, one := range r.extra {
+		// Прошлый рой ещё ждёт: человек лишь повторил просьбу.
+		if one.to == places[0] && time.Since(one.opened) < swarmLives {
+			r.mu.Unlock()
+			return
+		}
+	}
+	if len(r.extra) > (swarms-1)*swarmSize {
 		r.mu.Unlock()
 		return
 	}
@@ -421,7 +461,7 @@ func (n *Node) swarm(places []netip.AddrPort) {
 		if err != nil {
 			break
 		}
-		r.extra[conn] = time.Now()
+		r.extra[conn] = bee{time.Now(), places[0]}
 		fresh = append(fresh, conn)
 	}
 	r.mu.Unlock()

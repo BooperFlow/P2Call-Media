@@ -16,7 +16,7 @@ let lost = false;
 let locked = !sessionStorage.token;
 let checking = false;
 /** Что раскрыто и что начали писать: перерисовка этого не трогает. */
-const view = { more: false, code: null, naming: null, fresh: false, there: false, key: false, ended: false };
+const view = { more: false, code: null, naming: null, fresh: false, there: false, key: false, ended: false, people: false };
 
 function h(kind, props, ...children) {
   const [tag, ...names] = kind.split(".");
@@ -179,6 +179,54 @@ function links() {
     state.links.map(link));
 }
 
+/** База данных: включается здесь же, а друзьям достаётся один код. */
+function base() {
+  const own = state.base;
+  const turn = async (on) => {
+    if (!on && !confirm(t("sure_base_off"))) return draw(true);
+    await act("base/power", { on }, on && t("base_ready"));
+  };
+  if (!own.on) return h("section.block", null, h("h2", null, t("base")), h("p.soft", null, t("base_what")), h("div", null, button(t("base_turn_on"), () => turn(true), "main")));
+  const reset = async (one) => {
+    if (!confirm(t("sure_reset"))) return;
+    try {
+      const { password } = await ask(`base/reset/${one.id}`, {});
+      view.reset = { login: one.login, password };
+      draw(true);
+    } catch (error) {
+      if (error.fault) notice(t(error.fault));
+    }
+  };
+  const save = async () => {
+    const got = await fetch("/api/base/copy", { headers: { Authorization: `Bearer ${sessionStorage.token}` } });
+    if (!got.ok) return notice(t("base_failed"));
+    const file = URL.createObjectURL(await got.blob());
+    h("a", { href: file, download: "base.db" }).click();
+    setTimeout(() => URL.revokeObjectURL(file), 60000);
+  };
+  const seen = (one) => new Date(one.seen).getFullYear() > 2000 ? `${t("seen")} ${new Date(one.seen).toLocaleDateString(lang)}` : t("never");
+  const person = (one) => h("li.person", null, h("span", null, h("strong", null, one.login), h("small", null, one.online ? t("online") : seen(one))),
+    h("span.row", null, button(t("reset"), () => reset(one), "quiet"), button(t("remove_person"), () => confirm(`${t("sure_person")} ${one.login}?`) && act("base/remove", { id: one.id }), "quiet.bad")));
+  return h("section.block", null,
+    h("h2", null, t("base")),
+    toggle(t("base_works"), null, true, turn),
+    h("article.link", null, h("h3", null, t("base_code")), h("p.soft", null, t("base_code_note")),
+      own.text ? h("code.text.long", null, own.text) : h("p.soft", null, t("link_wait")),
+      own.text && h("div.row", null, button(t("copy"), () => copy(own.text), "main"), window.Phone && button(t("share"), () => window.Phone.share(own.text)),
+        own.code && button(t("code"), () => { view.code = view.code === "base" ? null : "base"; draw(true); }, "quiet"),
+        button(t("renew_code"), () => confirm(t("sure_renew_code")) && act("base/renew", {}), "quiet")),
+      view.code === "base" && own.code && drawCode(own.code)),
+    toggle(t("base_open"), t("base_open_note"), !own.closed, (on) => act("base/settings", { closed: !on })),
+    h("form", { onsubmit: (event) => { event.preventDefault(); act("base/settings", { title: event.target.base_title.value }, t("done")); } },
+      field("base_title", t("base_title"), { value: own.title, maxLength: 40, placeholder: t("base_title_hint") }),
+      h("div", null, h("button", null, t("save")))),
+    h("div.head", null, h("h3", null, `${t("accounts")}: ${own.people.length}`), own.people.length > 0 && button(t(view.people ? "hide" : "show"), () => { view.people = !view.people; draw(true); }, "quiet")),
+    view.reset && h("article.link", null, h("p", null, `${t("reset_done")} ${view.reset.login}:`), h("code.text", null, view.reset.password), h("p.soft", null, t("reset_note")),
+      h("div.row", null, button(t("copy"), () => copy(view.reset.password), "main"), button(t("done"), () => { view.reset = null; draw(true); }))),
+    view.people && h("ul", null, own.people.map(person)),
+    !window.Phone && h("div", null, h("p.soft", null, t("base_copy_note")), button(t("base_copy"), save, "quiet")));
+}
+
 const field = (name, text, props, note) => h("label.field", null, h("span", null, text), h("input", { name, autocomplete: "off", spellcheck: false, ...props }), note && h("small", null, note));
 const toggle = (text, note, checked, onchange) => h("label.switch", null, h("span.title", null, text), h("input", { type: "checkbox", checked, onchange: (event) => onchange(event.target.checked) }), note && h("small", null, note));
 
@@ -307,6 +355,7 @@ function draw(force = false) {
     state.desk && !state.desk.local ? h("section.block", null, h("h2", null, t("desk_here")), h("p.soft", null, t("desk_here_note")), h("div", null, button(t("turn_on"), () => act("power", { on: true }), "main"))) : verdict(),
     window.Phone && h("p.soft.after", null, t("phone_note")),
     guests(),
+    base(),
     on && links(),
     state.desk && desk(),
     on && settings(),

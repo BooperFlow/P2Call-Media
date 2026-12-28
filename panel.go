@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -37,6 +38,9 @@ type App struct {
 	// Программа с окном: умеет ставить сервер и на другие компьютеры.
 	desk *Desk
 	quit context.CancelFunc
+
+	keeping sync.Mutex
+	keeper  *Keeper
 }
 
 // Door — где панель и чем её открыть. Лежит в файле, который может читать только владелец.
@@ -95,6 +99,7 @@ func (a *App) handler() http.Handler {
 	api.HandleFunc("POST /api/link/drop", act(a, func(ask struct{ ID string }) error { return a.dropLink(ask.ID) }))
 	api.HandleFunc("POST /api/settings", act(a, a.settings))
 	api.HandleFunc("POST /api/power", act(a, func(ask struct{ On bool }) error { return a.power(ask.On) }))
+	a.baseRoutes(api)
 	if a.desk != nil {
 		a.desk.routes(api)
 	}
@@ -190,6 +195,7 @@ type State struct {
 	Casts     []CastView `json:"casts"`
 	Calls     []CallView `json:"calls"`
 	Log       []Entry    `json:"log"`
+	Base      *BaseView  `json:"base"`
 }
 
 // linkHost — что стоит в ссылках: заданное имя или найденный адрес.
@@ -199,6 +205,22 @@ func linkHost(conf *Config) string {
 		return conf.Address
 	case conf.DuckName != "":
 		return conf.DuckName + ".duckdns.org"
+	}
+	return ""
+}
+
+func (a *App) linkHost() string {
+	conf := a.store.get()
+	if host := linkHost(&conf); host != "" {
+		return host
+	}
+	if external := a.node.external.Load(); external != nil {
+		return external.String()
+	}
+	// Внешний адрес неизвестен: хватит и домашнего. Ссылка одна, а какой адрес сейчас годится, P2Call
+	// узнаёт у самого сервера.
+	if local, ok := localIP(); ok {
+		return local.String()
 	}
 	return ""
 }
@@ -230,16 +252,8 @@ func (a *App) state() State {
 	if a.desk != nil {
 		state.Desk = a.desk.view()
 	}
-	host := linkHost(&conf)
-	external := a.node.external.Load()
-	if host == "" && external != nil {
-		host = external.String()
-	}
-	// Внешний адрес неизвестен: хватит и домашнего. Ссылка одна, а какой адрес сейчас годится, P2Call
-	// узнаёт у самого сервера.
-	if local, ok := localIP(); host == "" && ok {
-		host = local.String()
-	}
+	state.Base = a.baseView()
+	host := a.linkHost()
 	active := a.node.active()
 	for i := range conf.Links {
 		link := &conf.Links[i]
@@ -250,6 +264,9 @@ func (a *App) state() State {
 		}
 		state.Busy += view.Active
 		state.Month += link.Month
+		if link.Base {
+			continue // она внутри кода базы, а отдельно только сбивала бы с толку
+		}
 		state.Links = append(state.Links, view)
 	}
 	return state
@@ -358,6 +375,9 @@ func (a *App) renewLink(id string) error {
 }
 
 func (a *App) dropLink(id string) error {
+	if link := a.baseLink(); link != nil && link.ID == id {
+		return Fault("no_link")
+	}
 	err := a.store.change(func(conf *Config) error {
 		for i := range conf.Links {
 			if conf.Links[i].ID == id {

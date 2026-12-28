@@ -78,6 +78,14 @@ ip netns exec world sysctl -qw net.ipv6.conf.all.forwarding=1
 
 P2CALL_STRICT=world ip netns exec world "$ROLES/roles" -test.run TestStrictWorld -test.timeout 0 &
 sleep 1
+# BASE=1: у сервера есть и база данных, а команда получает код подключения к ней.
+if [ -n "${BASE:-}" ]; then
+	P2CALL_STRICT=base P2CALL_BASE_CODE="$ROLES/code" ip netns exec server "$ROLES/roles" -test.run TestBaseAtHome -test.timeout 0 -test.v &
+	for _ in $(seq 40); do [ -s "$ROLES/code" ] && break; sleep 0.5; done
+	sleep 3
+	ip netns exec client env P2CALL_TEST_CODE="$(cat "$ROLES/code")" P2CALL_NODES=ws://9.9.9.1 "$@"
+	exit
+fi
 P2CALL_STRICT=server ip netns exec server "$ROLES/roles" -test.run TestStrictServer -test.timeout 0 -test.v &
 sleep 5
 # NEAR=1: ссылка есть только у того, кто дома рядом с сервером, а второй стучится снаружи без неё.

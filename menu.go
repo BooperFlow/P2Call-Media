@@ -174,6 +174,9 @@ func (p *phone) show(to io.Writer, state *State) {
 		fmt.Fprintln(to, "   ", link.Link)
 	}
 	fmt.Fprintf(to, "\n  %s\n  %s\n", p.say("link_one"), p.say("where_paste"))
+	if base := state.Base; base != nil && base.On {
+		fmt.Fprintf(to, "\n  %s · %s: %d\n    %s\n  %s\n", p.say("base_works"), p.say("accounts"), len(base.People), cmp.Or(base.Text, p.say("link_wait")), p.say("base_code_note"))
+	}
 	if state.Newest != "" {
 		fmt.Fprintf(to, "  %s %s: p2call-media update\n", p.say("newer"), state.Newest)
 	}
@@ -218,7 +221,7 @@ func menu(dir string, args []string) error {
 		default:
 			p.show(os.Stdout, &state)
 		}
-		for i, item := range []string{"menu_check", "menu_new", "menu_renew", "menu_drop", "menu_code", "menu_address", "menu_router", "menu_limit", "menu_log", "menu_power", "menu_guests"} {
+		for i, item := range []string{"menu_check", "menu_new", "menu_renew", "menu_drop", "menu_code", "menu_address", "menu_router", "menu_limit", "menu_log", "menu_power", "menu_guests", "menu_base"} {
 			fmt.Printf("  %d. %s\n", i+1, p.say(item))
 		}
 		fmt.Printf("  0. %s\n\n", p.say("menu_exit"))
@@ -266,6 +269,8 @@ func menu(dir string, args []string) error {
 			next, err = p.ask("/api/settings", map[string]int{"limit_gb": limit})
 		case "10":
 			next, err = p.ask("/api/power", map[string]bool{"on": !state.Running})
+		case "12":
+			next, err = p.base(&state, read)
 		case "11":
 			if next, err = p.ask("/api/state", nil); err == nil {
 				p.guests(os.Stdout, &next)
@@ -285,6 +290,36 @@ func menu(dir string, args []string) error {
 			state = next
 		}
 	}
+}
+
+// base — всё о базе данных. Выключенную сразу и включает: больше с ней делать нечего.
+func (p *phone) base(state *State, read func(string) (string, bool)) (State, error) {
+	if !state.Base.On {
+		next, err := p.ask("/api/base/power", map[string]bool{"on": true})
+		if err == nil {
+			fmt.Printf("\n  %s\n", p.say("base_ready"))
+		}
+		return next, err
+	}
+	for _, one := range state.Base.People {
+		fmt.Printf("    %s\n", one.Login)
+	}
+	for i, item := range []string{"code", "renew_code", "base_open", "menu_base_off"} {
+		fmt.Printf("  %d. %s\n", i+1, p.say(item))
+	}
+	choice, _ := read(p.say("menu_choose"))
+	switch choice {
+	case "1":
+		printCode(state.Base.Code)
+		read(p.say("enter"))
+	case "2":
+		return p.ask("/api/base/renew", struct{}{})
+	case "3":
+		return p.ask("/api/base/settings", map[string]bool{"closed": !state.Base.Closed})
+	case "4":
+		return p.ask("/api/base/power", map[string]bool{"on": false})
+	}
+	return p.ask("/api/state", nil)
 }
 
 func (p *phone) pick(state *State, read func(string) (string, bool)) *LinkView {
