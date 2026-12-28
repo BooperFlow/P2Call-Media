@@ -45,7 +45,8 @@ const (
 )
 
 const (
-	airTail     = 4096 // столько последних пакетов помним: несколько секунд стрима
+	// Столько последних пакетов помним: зритель с запасом просит и то, что было секунды назад.
+	airTail     = 8192
 	airPacket   = 1300
 	airHead     = 17 // номер, кадр, часть, частей, метки, время
 	airViewers  = 200
@@ -53,9 +54,9 @@ const (
 	airQuiet    = 8 * time.Second
 	airTick     = 20 * time.Millisecond
 	airReports  = 250 * time.Millisecond
-	airGiveUp   = time.Second
-	airResend   = 600 // повторов в секунду одному зрителю
-	airBurst    = 400
+	airGiveUp   = 3 * time.Second
+	airResend   = 1200 // повторов в секунду одному зрителю
+	airBurst    = 1000
 	airWantMost = 64
 )
 
