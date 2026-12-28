@@ -72,18 +72,20 @@ side() {
 		ip -n world route add "2620:fe:0:$net::/64" via "2620:fe:0:1::$net"
 	fi
 }
-side homegw server "$home" 9.9.9.10 192.168.50 50
+side homegw server "$home" 9.9.9.10 "${HOME_LAN:-192.168.50}" 50
 side mobgw client "$mobile" 9.9.9.20 100.64.7 64
 ip netns exec world sysctl -qw net.ipv6.conf.all.forwarding=1
 
 P2CALL_STRICT=world ip netns exec world "$ROLES/roles" -test.run TestStrictWorld -test.timeout 0 &
 sleep 1
+# С SIDE=server команда запускается на том же устройстве, что и сервер, а HOME_LAN=100.64.9 — это сервер
+# на телефоне в мобильной сети.
 # BASE=1: у сервера есть и база данных, а команда получает код подключения к ней.
 if [ -n "${BASE:-}" ]; then
 	P2CALL_STRICT=base P2CALL_BASE_CODE="$ROLES/code" ip netns exec server "$ROLES/roles" -test.run TestBaseAtHome -test.timeout 0 -test.v &
 	for _ in $(seq 40); do [ -s "$ROLES/code" ] && break; sleep 0.5; done
 	sleep 3
-	ip netns exec client env P2CALL_TEST_CODE="$(cat "$ROLES/code")" P2CALL_NODES=ws://9.9.9.1 "$@"
+	ip netns exec "${SIDE:-client}" env P2CALL_TEST_CODE="$(cat "$ROLES/code")" P2CALL_NODES=ws://9.9.9.1 "$@"
 	exit
 fi
 P2CALL_STRICT=server ip netns exec server "$ROLES/roles" -test.run TestStrictServer -test.timeout 0 -test.v &
@@ -97,4 +99,4 @@ if [ -n "${NEAR:-}" ]; then
 	wait $near
 	exit
 fi
-ip netns exec client env P2CALL_STRICT=ws://9.9.9.1 "$@"
+ip netns exec "${SIDE:-client}" env P2CALL_STRICT=ws://9.9.9.1 "$@"
