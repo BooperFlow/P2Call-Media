@@ -14,6 +14,7 @@ type BaseView struct {
 	Text   string        `json:"text,omitempty"` // код подключения
 	Code   []string      `json:"code,omitempty"`
 	People []AccountView `json:"people"`
+	Copied string        `json:"copied,omitempty"` // когда владелец сохранил копию
 }
 
 // openBase открывает базу, если её включили. Работает она, пока работает и сам сервер.
@@ -30,6 +31,7 @@ func (a *App) startBase() error {
 	}
 	keeper.base.open = func() bool { return !a.store.get().BaseClosed }
 	keeper.base.ice = a.baseIce
+	keeper.base.tell = func(what string) { a.log.add("failed", what) }
 	if err := a.noteCard(keeper.base); err != nil {
 		a.log.add("failed", err.Error())
 	}
@@ -163,7 +165,7 @@ func (a *App) baseView() *BaseView {
 	if keeper == nil || link == nil {
 		return view
 	}
-	view.People = keeper.base.people()
+	view.People, view.Copied = keeper.base.people(), string(keeper.base.about("copied"))
 	if host != "" {
 		view.Text = baseCode(link, host, conf.Port, keeper.base.Key, keeper.print, conf.BaseTitle)
 		view.Code = drawCode(view.Text)
@@ -177,6 +179,7 @@ func (a *App) baseRoutes(api *http.ServeMux) {
 	api.HandleFunc("POST /api/base/renew", act(a, func(struct{}) error { return a.renewBase() }))
 	api.HandleFunc("POST /api/base/remove", act(a, a.baseRemove))
 	api.HandleFunc("GET /api/base/copy", a.baseCopy)
+	api.HandleFunc("POST /api/base/copied", act(a, func(struct{}) error { return a.baseCopied() }))
 	api.HandleFunc("POST /api/base/reset/{id}", a.baseReset)
 }
 

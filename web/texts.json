@@ -835,6 +835,18 @@
   "ru": "Сохранить копию",
   "en": "Save a copy"
  },
+ "copy_none": {
+  "ru": "Копии базы ещё нет. Если это устройство сломается, аккаунты и серверы пропадут. Сохраните копию на другом устройстве.",
+  "en": "There is no copy of the database yet. If this device breaks, the accounts and servers will be lost. Save a copy on another device."
+ },
+ "copy_old": {
+  "ru": "Копии базы больше месяца. Сохраните новую на другом устройстве: в старой нет недавних аккаунтов и серверов.",
+  "en": "The copy of the database is over a month old. Save a new one on another device: the old one lacks recent accounts and servers."
+ },
+ "copy_last": {
+  "ru": "Последняя копия:",
+  "en": "Last copy:"
+ },
  "base_copy_note": {
   "ru": "Копия пригодится, если компьютер или телефон сломается. Базу можно перенести: включите её из копии на другом устройстве, а здесь выключите. Вставлять новый код друзьям не придётся. Паролей и переписки в копии нет, но с ней можно выдать себя за вашу базу, поэтому никому её не давайте.",
   "en": "Keep a copy in case the computer or phone breaks. You can also move the database: restore the copy on another device and turn it off here. Friends will not need a new code. The copy has no passwords or chats, but whoever holds it can pose as your database, so give it to no one."

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"net/netip"
 	"strings"
 	"sync"
 	"time"
@@ -34,7 +35,7 @@ func (b *Base) handler() http.Handler {
 		ask, err := read(r)
 		var got any
 		if err == nil {
-			got, err = b.signUp(ask.Email, ask.Password)
+			got, err = b.signUp(source(r), ask.Email, ask.Password)
 		}
 		respond(w, got, err)
 	})
@@ -44,9 +45,9 @@ func (b *Base) handler() http.Handler {
 		switch {
 		case err != nil:
 		case r.URL.Query().Get("grant_type") == "refresh_token":
-			got, err = b.refresh(ask.Refresh)
+			got, err = b.refresh(source(r), ask.Refresh)
 		default:
-			got, err = b.signIn(ask.Email, ask.Password)
+			got, err = b.signIn(source(r), ask.Email, ask.Password)
 		}
 		respond(w, got, err)
 	})
@@ -81,6 +82,21 @@ func (b *Base) handler() http.Handler {
 		r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
 		mux.ServeHTTP(w, r)
 	})
+}
+
+// source — откуда пришла просьба. У IPv6 одному человеку достаётся целая сеть адресов, поэтому берём её.
+func source(r *http.Request) string {
+	at, err := netip.ParseAddrPort(r.RemoteAddr)
+	if err != nil {
+		return ""
+	}
+	ip := at.Addr().Unmap().WithZone("")
+	if ip.Is6() {
+		if net, err := ip.Prefix(48); err == nil {
+			return net.String()
+		}
+	}
+	return ip.String()
 }
 
 func bearer(r *http.Request) string {
@@ -276,9 +292,11 @@ func (h *hub) hear(me *listener, said *phrase) bool {
 		}
 		h.join(me, topic, said.Ref, ask.Config.Presence.Key)
 	case "phx_leave":
-		h.mu.Lock()
-		h.quit(me, topic)
-		h.mu.Unlock()
+		func() {
+			h.mu.Lock()
+			defer h.mu.Unlock()
+			h.quit(me, topic)
+		}()
 		reply("ok", none{})
 	case "access_token":
 		var ask struct {
@@ -298,8 +316,8 @@ func (h *hub) hear(me *listener, said *phrase) bool {
 			h.track(me, topic, ask.Payload)
 		} else {
 			h.mu.Lock()
+			defer h.mu.Unlock()
 			h.untrack(me, topic)
-			h.mu.Unlock()
 		}
 	}
 	return true
@@ -307,14 +325,7 @@ func (h *hub) hear(me *listener, said *phrase) bool {
 
 // enter проверяет пропуск. Одно соединение — один человек.
 func (h *hub) enter(me *listener, token string) bool {
-	h.base.mu.Lock()
-	one, session, err := h.base.who(token)
-	var until time.Time
-	if err == nil {
-		pass, _ := h.base.read(token)
-		until = pass.until
-	}
-	h.base.mu.Unlock()
+	one, session, until, err := h.base.whoUntil(token)
 	if err != nil {
 		return false
 	}
@@ -325,6 +336,14 @@ func (h *hub) enter(me *listener, token string) bool {
 	}
 	me.user, me.session, me.until = one.ID, session, until
 	return true
+}
+
+func (b *Base) whoUntil(token string) (*Account, string, time.Time, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	one, session, err := b.who(token)
+	pass, _ := b.read(token)
+	return one, session, pass.until, err
 }
 
 func (b *Base) mayListen(user, topic string) bool {

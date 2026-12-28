@@ -56,7 +56,7 @@ async function ask(path, body) {
 /** Чем кончилось дело с копией базы. Android зовёт это сам: файлы на телефоне выбирает приложение. */
 window.copyDone = async (saved, fault) => {
   notice(t(fault || (saved ? "base_saved" : "base_restored")));
-  if (!fault) { state = await ask("state"); draw(true); }
+  if (!fault) { state = await (saved ? ask("base/copied", {}) : ask("state")); draw(true); }
 };
 
 /** Просит файл и ставит его на место базы. */
@@ -218,7 +218,10 @@ function base() {
     const file = URL.createObjectURL(await got.blob());
     h("a", { href: file, download: `p2call-base-${new Date().toISOString().slice(0, 10)}.db` }).click();
     setTimeout(() => URL.revokeObjectURL(file), 60000);
+    window.copyDone(true, "");
   };
+  // Другой копии у базы нет: сломается устройство — пропадут аккаунты и серверы.
+  const stale = own.people.length > 0 && !(Date.now() - Date.parse(own.copied) < 30 * 86400000);
   const seen = (one) => new Date(one.seen).getFullYear() > 2000 ? `${t("seen")} ${new Date(one.seen).toLocaleDateString(lang)}` : t("never");
   const person = (one) => h("li.person", null, h("span", null, h("strong", null, one.login), h("small", null, one.online ? t("online") : seen(one))),
     h("span.row", null, button(t("reset"), () => reset(one), "quiet"), button(t("remove_person"), () => confirm(`${t("sure_person")} ${one.login}?`) && act("base/remove", { id: one.id }), "quiet.bad")));
@@ -239,7 +242,7 @@ function base() {
     view.reset && h("article.link", null, h("p", null, `${t("reset_done")} ${view.reset.login}:`), h("code.text", null, view.reset.password), h("p.soft", null, t("reset_note")),
       h("div.row", null, button(t("copy"), () => copy(view.reset.password), "main"), button(t("done"), () => { view.reset = null; draw(true); }))),
     view.people && h("ul", null, own.people.map(person)),
-    h("div", null, h("p.soft", null, t("base_copy_note")), h("div.row", null,
+    h("div", null, stale && h("p.warn", { role: "status" }, own.copied ? t("copy_old") : t("copy_none")), h("p.soft", null, t("base_copy_note")), own.copied && h("p.soft", null, `${t("copy_last")} ${new Date(own.copied).toLocaleDateString(lang)}`), h("div.row", null,
       button(t("base_copy"), () => window.Phone ? window.Phone.saveBase() : save(), "quiet"),
       button(t("base_restore"), () => confirm(t("sure_restore")) && (window.Phone ? window.Phone.openBase() : restore()), "quiet"))));
 }

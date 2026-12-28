@@ -52,6 +52,15 @@ func (a *App) baseCopy(w http.ResponseWriter, _ *http.Request) {
 	}
 }
 
+// baseCopied запоминает, что копия дошла до владельца: панель напомнит, когда она устареет.
+func (a *App) baseCopied() error {
+	keeper, err := a.running()
+	if err != nil {
+		return err
+	}
+	return keeper.base.setAbout("copied", []byte(time.Now().UTC().Format(time.RFC3339)))
+}
+
 // checkCopy узнаёт, целая ли это копия базы: битый файл уронил бы программу.
 func checkCopy(path string) (err error) {
 	defer func() {

@@ -187,7 +187,7 @@ func (k *Keeper) accept(ctx context.Context, streams *streams) {
 					return
 				}
 				select {
-				case streams.ready <- &stream{one, conn}:
+				case streams.ready <- &stream{one, conn, k.burrow}:
 				case <-ctx.Done():
 					return
 				}
@@ -205,11 +205,21 @@ func (k *Keeper) close() {
 // stream делает из потока QUIC обычное соединение: дальше с ним работает библиотека HTTP.
 type stream struct {
 	*quic.Stream
-	conn *quic.Conn
+	conn   *quic.Conn
+	burrow *burrow
 }
 
-func (s *stream) LocalAddr() net.Addr  { return s.conn.LocalAddr() }
-func (s *stream) RemoteAddr() net.Addr { return s.conn.RemoteAddr() }
+func (s *stream) LocalAddr() net.Addr { return s.conn.LocalAddr() }
+
+// RemoteAddr — настоящий адрес человека. Канал дороги не годится: с новой дорогой он был бы другим, и
+// пределы на вход считались бы заново.
+func (s *stream) RemoteAddr() net.Addr {
+	at, ok := s.conn.RemoteAddr().(*net.UDPAddr)
+	if roads := s.burrow.roads.Load(); ok && roads != nil {
+		return net.UDPAddrFromAddrPort(roads.real(at.AddrPort()))
+	}
+	return s.conn.RemoteAddr()
+}
 
 func (s *stream) Close() error {
 	s.CancelRead(0)

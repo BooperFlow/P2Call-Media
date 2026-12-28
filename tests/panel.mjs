@@ -207,6 +207,20 @@ try {
     await click("Сменить код");
     await until(`document.querySelector(".text.long")?.textContent.startsWith("p2call1.") && !document.querySelector(".text.long").textContent.includes(${JSON.stringify(Buffer.from(own.password).toString("base64url").slice(2, 12))})`);
     assert.notEqual((await config()).links[1].password, own.password);
+    // Пока людей нет, терять нечего. Появились — панель просит копию, а после сохранения успокаивается.
+    assert.equal(await run(`document.querySelectorAll("p.warn").length`), 0);
+    await run(`void (window.plainFetch = window.fetch, window.fetch = async (path, ask) => {
+      const got = await window.plainFetch(path, ask);
+      if (!got.headers.get("content-type")?.includes("json")) return got;
+      const answer = await got.json();
+      if (answer.base) answer.base.people = [{ id: "1", login: "anna", created: "2026-12-01T00:00:00Z", seen: "2026-12-01T00:00:00Z", online: false }];
+      return new Response(JSON.stringify(answer), { status: got.status });
+    })`);
+    await until(`document.querySelector("p.warn")?.textContent.startsWith("Копии базы ещё нет")`);
+    await shot("base-no-copy");
+    await click("Сохранить копию");
+    await until(`document.body.textContent.includes("Последняя копия:") && !document.querySelector("p.warn")`);
+    await run(`void (window.fetch = window.plainFetch)`);
     const copy = await fetch(`http://${server.address}/api/base/copy`, { headers: { Authorization: `Bearer ${server.token}` } });
     const saved = await copy.arrayBuffer();
     assert.ok(copy.ok && saved.byteLength > 1000);

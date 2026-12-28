@@ -8,10 +8,13 @@ import (
 	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime/debug"
 	"slices"
 	"sort"
 	"strconv"
@@ -140,6 +143,7 @@ type Base struct {
 	hub  *hub
 	Key  string // без него база не отвечает; он есть в коде подключения
 	open func() bool
+	tell func(string) // куда сообщить о сбое
 	ice  func() []any // медиасервер для всей базы
 
 	accounts  map[string]*Account
@@ -150,7 +154,8 @@ type Base struct {
 	halls     map[string]*Hall
 	helpers   map[string]*helper
 	spent     map[string]*spending
-	seal      []byte // этим ключом подписаны пропуска
+	familiar  map[string]time.Time // «логин@откуда» → когда оттуда входили; на диск не попадает
+	seal      []byte               // этим ключом подписаны пропуска
 	hashing   chan struct{}
 	dirty     map[string]any // «корзина/номер» → что записать; nil — удалить
 	afterward []func()
@@ -170,10 +175,9 @@ func openBase(dir string) (*Base, error) {
 		return nil, err
 	}
 	b := &Base{
-		disk: disk, accounts: map[string]*Account{}, logins: map[string]*Account{}, devices: map[string]string{},
-		keys: map[string]string{}, books: map[string]*Notebook{}, halls: map[string]*Hall{}, helpers: map[string]*helper{},
-		spent: map[string]*spending{}, hashing: make(chan struct{}, 2), dirty: map[string]any{},
-		open: func() bool { return true }, ice: func() []any { return []any{} },
+		disk: disk, helpers: map[string]*helper{}, spent: map[string]*spending{}, familiar: map[string]time.Time{},
+		hashing: make(chan struct{}, 2), dirty: map[string]any{},
+		open: func() bool { return true }, tell: func(string) {}, ice: func() []any { return []any{} },
 	}
 	b.hub = newHub(b)
 	err = disk.Update(func(tx *bbolt.Tx) error {
@@ -204,6 +208,23 @@ func openBase(dir string) (*Base, error) {
 				return err
 			}
 		}
+		return nil
+	})
+	if err == nil {
+		err = b.load()
+	}
+	if err != nil {
+		disk.Close()
+		return nil, err
+	}
+	return b, nil
+}
+
+// load читает с диска всё, что база держит в памяти.
+func (b *Base) load() error {
+	b.accounts, b.logins, b.devices = map[string]*Account{}, map[string]*Account{}, map[string]string{}
+	b.keys, b.books, b.halls = map[string]string{}, map[string]*Notebook{}, map[string]*Hall{}
+	return b.disk.View(func(tx *bbolt.Tx) error {
 		if err := tx.Bucket([]byte("accounts")).ForEach(func(_, data []byte) error {
 			one := &Account{}
 			if err := json.Unmarshal(data, one); err != nil {
@@ -230,11 +251,6 @@ func openBase(dir string) (*Base, error) {
 			return json.Unmarshal(data, one)
 		})
 	})
-	if err != nil {
-		disk.Close()
-		return nil, err
-	}
-	return b, nil
 }
 
 // about хранит то, что нужно самой базе: сертификат, название.
@@ -288,18 +304,34 @@ func topicOf(one *Hall) string {
 
 // do выполняет одну просьбу. Записывает все перемены разом: после сбоя питания не бывает половины.
 func (b *Base) do(work func() (any, error)) (any, error) {
-	b.mu.Lock()
-	value, err := work()
-	if saved := b.save(); saved != nil && err == nil {
-		err = saved
-	}
-	after := b.afterward
-	b.afterward = nil
-	b.mu.Unlock()
+	value, after, err := b.alone(work)
 	for _, one := range after {
 		one()
 	}
 	return value, err
+}
+
+// alone — работа под замком. Если она упадёт, база продолжит отвечать: замок снимается, а начатое
+// пропадает, потому что всё перечитывается с диска.
+func (b *Base) alone(work func() (any, error)) (value any, after []func(), err error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	defer func() {
+		fell := recover()
+		if fell == nil {
+			return
+		}
+		b.tell(fmt.Sprintf("%v\n%s", fell, debug.Stack()))
+		clear(b.dirty)
+		b.afterward = nil
+		value, after, err = nil, nil, errors.Join(errors.New("panic"), b.load())
+	}()
+	value, err = work()
+	if saved := b.save(); saved != nil && err == nil {
+		err = saved
+	}
+	after, b.afterward = b.afterward, nil
+	return value, after, err
 }
 
 func (b *Base) save() error {
@@ -419,7 +451,7 @@ func checkSecret(password string) error {
 	return nil
 }
 
-func (b *Base) signUp(email, password string) (any, error) {
+func (b *Base) signUp(from, email, password string) (any, error) {
 	login, err := plainLoginOf(email)
 	if err != nil {
 		return nil, err
@@ -431,8 +463,15 @@ func (b *Base) signUp(email, password string) (any, error) {
 		return nil, &Trouble{422, "signup_disabled", "signup_disabled"}
 	}
 	if _, err := b.do(func() (any, error) {
+		if err := b.spend("", "tries@"+from, 1, 120, time.Minute); err != nil {
+			return nil, err
+		}
 		if b.logins[login] != nil {
 			return nil, &Trouble{422, "user_already_exists", "user_already_exists"}
+		}
+		// Сначала предел на источник: иначе один человек занял бы места всех.
+		if err := b.spend("", "signup@"+from, 1, 30, time.Hour); err != nil {
+			return nil, err
 		}
 		return nil, b.spend("", "signup", 1, 60, time.Hour)
 	}); err != nil {
@@ -458,15 +497,76 @@ func (b *Base) signUp(email, password string) (any, error) {
 
 var badLogin = &Trouble{400, "invalid_credentials", "invalid_credentials"}
 
-func (b *Base) signIn(email, password string) (any, error) {
+// Пределы входа. Считаются только неудачи, и сначала — по источнику: тот, кто нарочно вводит неверный
+// пароль, закрывает вход себе, а не хозяину логина. Общий предел на логин сдерживает перебор со многих
+// адресов сразу, и тех, кто с этого адреса уже входил, он не касается.
+const (
+	mostMistakes    = 10  // в минуту: один источник, один логин
+	mostHourly      = 60  // в час: один источник, все логины
+	mostEverywhere  = 600 // в час: один логин, все незнакомые источники
+	familiarLives   = 30 * 24 * time.Hour
+	mostFamiliar    = 20000
+	mostTriesMinute = 120 // в минуту: один источник, вместе с удачными
+)
+
+// mistake заранее записывает попытку в неудачные. Если пароль подойдёт, её вычеркнет forgive: так
+// много попыток сразу не проскочат мимо счёта.
+func (b *Base) mistake(from, login string) (forgive func(), err error) {
+	if err := b.spend("", "tries@"+from, 1, mostTriesMinute, time.Minute); err != nil {
+		return nil, err
+	}
+	var paid []*spending
+	forgive = func() {
+		for _, one := range paid {
+			one.used--
+		}
+	}
+	pay := func(bucket string, limit int, span time.Duration) error {
+		one := b.purse("", bucket, span)
+		if one.used >= limit {
+			// Отказ ничего не стоит остальным счетам.
+			forgive()
+			return overdone("too_fast")
+		}
+		one.used++
+		paid = append(paid, one)
+		return nil
+	}
+	if err := pay("mistakes@"+from, mostHourly, time.Hour); err != nil {
+		return nil, err
+	}
+	if err := pay("login:"+login+"@"+from, mostMistakes, time.Minute); err != nil {
+		return nil, err
+	}
+	if time.Since(b.familiar[login+"@"+from]) > familiarLives {
+		if err := pay("login:"+login, mostEverywhere, time.Hour); err != nil {
+			return nil, err
+		}
+	}
+	return forgive, nil
+}
+
+// know запоминает, откуда человек входит. Только в памяти: журнала адресов база не ведёт.
+func (b *Base) know(from, login string) {
+	if len(b.familiar) >= mostFamiliar {
+		for place, seen := range b.familiar {
+			if time.Since(seen) > familiarLives || len(b.familiar) >= mostFamiliar {
+				delete(b.familiar, place)
+			}
+		}
+	}
+	b.familiar[login+"@"+from] = time.Now()
+}
+
+func (b *Base) signIn(from, email, password string) (any, error) {
 	login, err := plainLoginOf(email)
 	if err != nil || len(password) > 200 {
 		return nil, badLogin
 	}
 	var salt, hash []byte
-	if _, err := b.do(func() (any, error) {
-		// Считаем по логину: перебору с разных устройств это тоже мешает.
-		if err := b.spend("", "login:"+login, 1, 10, time.Minute); err != nil {
+	var forgive func()
+	if _, err := b.do(func() (_ any, err error) {
+		if forgive, err = b.mistake(from, login); err != nil {
 			return nil, err
 		}
 		if one := b.logins[login]; one != nil {
@@ -486,11 +586,13 @@ func (b *Base) signIn(email, password string) (any, error) {
 		if one == nil || !hmac.Equal(one.Password, hash) {
 			return nil, badLogin
 		}
+		forgive()
+		b.know(from, login)
 		return b.newSession(one)
 	})
 }
 
-func (b *Base) refresh(key string) (any, error) {
+func (b *Base) refresh(from, key string) (any, error) {
 	print := print256(key)
 	return b.do(func() (any, error) {
 		for _, one := range b.accounts {
@@ -500,6 +602,7 @@ func (b *Base) refresh(key string) (any, error) {
 						// Ответ с новым ключом не дошёл: действует снова этот.
 						session.Key = print
 					}
+					b.know(from, one.Login)
 					return b.grant(one, session)
 				}
 			}
@@ -711,6 +814,16 @@ func (b *Base) resetPassword(id, place string) (string, error) {
 
 // spend — не больше limit действий за срок: один человек не должен мешать остальным.
 func (b *Base) spend(user, bucket string, cost, limit int, span time.Duration) error {
+	one := b.purse(user, bucket, span)
+	one.used += cost
+	if one.used > limit {
+		return overdone("too_fast")
+	}
+	return nil
+}
+
+// purse — счёт за текущий срок.
+func (b *Base) purse(user, bucket string, span time.Duration) *spending {
 	now := time.Now()
 	key := user + "/" + bucket
 	one := b.spent[key]
@@ -725,11 +838,7 @@ func (b *Base) spend(user, bucket string, cost, limit int, span time.Duration) e
 		one = &spending{began: now}
 		b.spent[key] = one
 	}
-	one.used += cost
-	if one.used > limit {
-		return overdone("too_fast")
-	}
-	return nil
+	return one
 }
 
 func baseExists(dir string) bool {
