@@ -187,6 +187,10 @@ func TestBaseHelpersStayNameless(t *testing.T) {
 	secrets := []string{s.user("alice"), s.user("bob"), "alice", "bob"}
 	da, db := s.device("alice", 1), s.device("bob", 2)
 	first := s.do("alice", "join_relays", args{"p_device": da, "p_key": keyOf(101)}).(map[string]any)
+	if away := s.do("bob", "join_relays", args{"p_device": db, "p_key": keyOf(102)}).(map[string]any); len(away["others"].([]any)) != 0 {
+		t.Fatal("предложили того, кто закрыл приложение")
+	}
+	s.base.hub.all[&listener{user: secrets[0], out: make(chan []byte, 1)}] = true
 	second := s.do("bob", "join_relays", args{"p_device": db, "p_key": keyOf(102)}).(map[string]any)
 	if len(first["others"].([]any)) != 0 || len(second["others"].([]any)) != 1 {
 		t.Fatalf("%v %v", first, second)

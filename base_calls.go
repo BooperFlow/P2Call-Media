@@ -448,9 +448,10 @@ func joinRelays(c *caller, ask struct {
 		c.helpers[ask.Device] = mine
 	}
 	mine.seen = now
-	others := []any{}
+	// Кто закрыл приложение, тот на просьбу не ответит, а места в списке восемь.
+	online, others := c.hub.online(), []any{}
 	for device, one := range c.helpers {
-		if c.devices[device] != c.me.ID && now.Sub(one.seen) < 3*time.Hour {
+		if user := c.devices[device]; user != c.me.ID && online[user] {
 			others = append(others, map[string]any{"id": one.token, "key": one.key})
 		}
 	}
