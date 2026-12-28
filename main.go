@@ -147,6 +147,7 @@ func serve(dir string, desk bool, ready func(*App)) error {
 	}()
 	go app.node.work(ctx.Done())
 	go app.watchVersion(ctx.Done())
+	go app.keepCopies(ctx.Done())
 	if ready != nil {
 		go ready(app)
 	}

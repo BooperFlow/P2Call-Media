@@ -59,6 +59,7 @@ class ServerService : Service() {
         net.activeNetwork?.let { net.getLinkProperties(it) }?.let { network = describe(it) }
         net.registerDefaultNetworkCallback(watcher)
         thread(name = "server") { keep() }
+        thread(name = "copies") { copies() }
         TileService.requestListeningState(this, ComponentName(this, SwitchTile::class.java))
     }
 
@@ -117,6 +118,18 @@ class ServerService : Service() {
                 if (closed) return
                 if (System.currentTimeMillis() - began < 5000) lock.wait(3000)
             }
+        }
+    }
+
+    /** Раз в четверть часа смотрит, не пора ли сделать копию базы. */
+    private fun copies() {
+        while (true) {
+            synchronized(lock) {
+                if (!closed) lock.wait(15 * 60_000)
+                if (closed) return
+            }
+            // Сервер может как раз перезапускаться: тогда в следующий раз.
+            runCatching { Copies.make(this) }
         }
     }
 

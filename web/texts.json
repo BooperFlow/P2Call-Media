@@ -847,6 +847,94 @@
   "ru": "Последняя копия:",
   "en": "Last copy:"
  },
+ "auto": {
+  "ru": "Копия каждый день",
+  "en": "Daily copy"
+ },
+ "auto_note": {
+  "ru": "Раз в день закрытая паролем копия сама ложится в выбранную папку. Хранятся последние семь. Лучше выбрать карту памяти, другой диск или папку, которую синхронизирует облако: копия на том же диске не спасёт, если он сломается.",
+  "en": "Once a day a password-protected copy is put in the folder you choose. The last seven are kept. A memory card, another drive or a folder synced to the cloud is best: a copy on the same drive will not help if it breaks."
+ },
+ "auto_works": {
+  "ru": "Работает. Копии лежат в папке:",
+  "en": "Working. The copies are in:"
+ },
+ "auto_on": {
+  "ru": "Готово: первая копия уже в папке",
+  "en": "Done: the first copy is in the folder"
+ },
+ "auto_failed": {
+  "ru": "Последняя копия не записалась. Проверьте, что папка на месте, в неё можно писать и там есть свободное место. Попробуем снова сами.",
+  "en": "The last copy was not saved. Check that the folder exists, can be written to and has free space. We will try again."
+ },
+ "auto_now": {
+  "ru": "Сделать сейчас",
+  "en": "Copy now"
+ },
+ "auto_off": {
+  "ru": "Выключить копии",
+  "en": "Turn copies off"
+ },
+ "sure_auto_off": {
+  "ru": "Больше не делать копии? Готовые останутся в папке.",
+  "en": "Stop making copies? Existing ones will stay in the folder."
+ },
+ "copy_where": {
+  "ru": "Папка для копий",
+  "en": "Folder for copies"
+ },
+ "copy_where_note": {
+  "ru": "Полный путь к папке на компьютере, где работает сервер. В Docker подойдёт /data/copies.",
+  "en": "Full path to a folder on the computer running the server. In Docker, use /data/copies."
+ },
+ "copy_choose": {
+  "ru": "Выбрать папку",
+  "en": "Choose a folder"
+ },
+ "copy_choose_first": {
+  "ru": "Сначала выберите папку",
+  "en": "Choose a folder first"
+ },
+ "copy_password_own": {
+  "ru": "Пароль копии",
+  "en": "Copy password"
+ },
+ "copy_password_note": {
+  "ru": "Не меньше 8 знаков. Запишите его не на этом устройстве: без пароля копию не открыть, и восстановить его нельзя.",
+  "en": "At least 8 characters. Write it down somewhere other than this device: the copy cannot be opened without it, and it cannot be recovered."
+ },
+ "copy_again": {
+  "ru": "Пароль ещё раз",
+  "en": "Password again"
+ },
+ "copy_differs": {
+  "ru": "Пароли не совпали",
+  "en": "The passwords do not match"
+ },
+ "copy_password": {
+  "ru": "Копия закрыта паролем",
+  "en": "The copy is protected by a password"
+ },
+ "copy_password_wrong": {
+  "ru": "Пароль не подошёл",
+  "en": "Wrong password"
+ },
+ "copy_password_short": {
+  "ru": "Пароль копии слишком короткий: нужно не меньше 8 знаков",
+  "en": "The copy password is too short: at least 8 characters"
+ },
+ "copy_place": {
+  "ru": "Нужен полный путь к папке",
+  "en": "A full path to the folder is needed"
+ },
+ "copy_folder": {
+  "ru": "В эту папку не записать: проверьте, что она есть и открыта для записи",
+  "en": "Cannot write to this folder: check that it exists and is writable"
+ },
+ "log_copy_failed": {
+  "ru": "Не записалась копия базы",
+  "en": "The database copy was not saved"
+ },
  "base_copy_note": {
   "ru": "Копия пригодится, если компьютер или телефон сломается. Базу можно перенести: включите её из копии на другом устройстве, а здесь выключите. Вставлять новый код друзьям не придётся. Паролей и переписки в копии нет, но с ней можно выдать себя за вашу базу, поэтому никому её не давайте.",
   "en": "Keep a copy in case the computer or phone breaks. You can also move the database: restore the copy on another device and turn it off here. Friends will not need a new code. The copy has no passwords or chats, but whoever holds it can pose as your database, so give it to no one."

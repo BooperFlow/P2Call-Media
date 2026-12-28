@@ -15,6 +15,7 @@ type BaseView struct {
 	Code   []string      `json:"code,omitempty"`
 	People []AccountView `json:"people"`
 	Copied string        `json:"copied,omitempty"` // когда владелец сохранил копию
+	Auto   *AutoView     `json:"auto,omitempty"`
 }
 
 // openBase открывает базу, если её включили. Работает она, пока работает и сам сервер.
@@ -166,6 +167,7 @@ func (a *App) baseView() *BaseView {
 		return view
 	}
 	view.People, view.Copied = keeper.base.people(), string(keeper.base.about("copied"))
+	view.Auto = a.autoView(&conf)
 	if host != "" {
 		view.Text = baseCode(link, host, conf.Port, keeper.base.Key, keeper.print, conf.BaseTitle)
 		view.Code = drawCode(view.Text)

@@ -42,6 +42,7 @@ type App struct {
 	keeping   sync.Mutex
 	restoring sync.Mutex
 	keeper    *Keeper
+	copyFault atomic.Value // почему не вышла последняя копия
 }
 
 // Door — где панель и чем её открыть. Лежит в файле, который может читать только владелец.
@@ -101,6 +102,7 @@ func (a *App) handler() http.Handler {
 	api.HandleFunc("POST /api/settings", act(a, a.settings))
 	api.HandleFunc("POST /api/power", act(a, func(ask struct{ On bool }) error { return a.power(ask.On) }))
 	a.baseRoutes(api)
+	a.autoRoutes(api)
 	if a.desk != nil {
 		a.desk.routes(api)
 	}

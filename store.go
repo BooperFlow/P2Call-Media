@@ -69,6 +69,8 @@ type Config struct {
 	Base       bool   `json:"base"`
 	BaseClosed bool   `json:"base_closed"` // новых аккаунтов не заводить
 	BaseTitle  string `json:"base_title"`
+	// Копия базы каждый день, см. base_auto.go.
+	Auto *AutoCopy `json:"auto_copy,omitempty"`
 }
 
 type Store struct {

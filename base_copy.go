@@ -95,7 +95,11 @@ func checkCopy(path string) (err error) {
 }
 
 func (a *App) baseRestore(w http.ResponseWriter, r *http.Request) {
-	reply(w, nil, a.restoreBase(http.MaxBytesReader(w, r.Body, maxCopy)))
+	from, err := unseal(http.MaxBytesReader(w, r.Body, maxCopy), passwordOf(r))
+	if err == nil {
+		err = a.restoreBase(from)
+	}
+	reply(w, nil, err)
 }
 
 // restoreBase ставит копию на место базы. Прежняя остаётся рядом, в base.old.

@@ -27,6 +27,7 @@ import android.widget.TextView
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import java.net.URLEncoder
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -43,6 +44,10 @@ class MainActivity : Activity() {
     private val main = Handler(Looper.getMainLooper())
     private var shown = ""
     private var visible = false
+
+    /** Копия, которую выбрали: если она закрыта, страница спросит пароль и попросит открыть снова. */
+    @Volatile
+    private var picked: Uri? = null
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
@@ -164,23 +169,27 @@ class MainActivity : Activity() {
     override fun onActivityResult(request: Int, result: Int, data: Intent?) {
         super.onActivityResult(request, result, data)
         val file = data?.data ?: return
-        if (result != RESULT_OK || request != SAVE && request != OPEN) return
-        thread {
-            val fault = runCatching { if (request == SAVE) saveBase(file) else openBase(file) }.getOrDefault("failed")
-            main.post { if (!isDestroyed) web.evaluateJavascript("copyDone(${request == SAVE}, '${fault.filter { it in 'a'..'z' || it == '_' }}')", null) }
+        if (result != RESULT_OK) return
+        when (request) {
+            SAVE -> work("copyDone(true, ") { saveBase(file) }
+            OPEN -> {
+                picked = file
+                work("copyDone(false, ") { openBase(file, "") }
+            }
+            FOLDER -> runCatching { Copies.choose(this, file) }.onSuccess { web.evaluateJavascript("folderDone(${JSONObject.quote(it)})", null) }
         }
     }
 
-    private fun panel(path: String): HttpURLConnection {
-        val door = JSONObject(File(ServerService.dir(this), "panel.json").readText())
-        val ask = URL("http://${door.getString("address")}/api/$path").openConnection() as HttpURLConnection
-        ask.setRequestProperty("Authorization", "Bearer ${door.getString("token")}")
-        ask.connectTimeout = 3000
-        return ask
+    /** Делает долгое в стороне и говорит странице, чем кончилось. */
+    private fun work(answer: String, job: () -> String) {
+        thread {
+            val fault = runCatching(job).getOrDefault("failed")
+            main.post { if (!isDestroyed) web.evaluateJavascript("$answer'${fault.filter { it in 'a'..'z' || it == '_' }}')", null) }
+        }
     }
 
     private fun saveBase(file: Uri): String {
-        val ask = panel("base/copy")
+        val ask = panel(this, "base/copy")
         try {
             if (ask.responseCode != 200) return "failed"
             // «wt»: если выбрали прежний файл, от него не должно остаться хвоста.
@@ -191,11 +200,12 @@ class MainActivity : Activity() {
         return ""
     }
 
-    private fun openBase(file: Uri): String {
-        val ask = panel("base/restore")
+    private fun openBase(file: Uri, password: String): String {
+        val ask = panel(this, "base/restore")
         try {
             ask.requestMethod = "POST"
             ask.doOutput = true
+            ask.setRequestProperty("P2Call-Password", URLEncoder.encode(password, "UTF-8"))
             ask.setChunkedStreamingMode(0)
             contentResolver.openInputStream(file)!!.use { from -> ask.outputStream.use { from.copyTo(it) } }
             if (ask.responseCode == 200) return ""
@@ -208,6 +218,7 @@ class MainActivity : Activity() {
     private companion object {
         const val SAVE = 2
         const val OPEN = 3
+        const val FOLDER = 4
     }
 
     /** Чего страница сама не может. */
@@ -229,6 +240,20 @@ class MainActivity : Activity() {
         fun openBase() {
             startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), OPEN)
         }
+
+        @JavascriptInterface
+        fun openAgain(password: String) {
+            val file = picked ?: return
+            work("copyDone(false, ") { openBase(file, password) }
+        }
+
+        @JavascriptInterface
+        fun chooseFolder() {
+            startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), FOLDER)
+        }
+
+        @JavascriptInterface
+        fun copyNow() = work("autoDone(") { Copies.make(this@MainActivity, now = true) }
 
         /** Разрешена ли работа в фоне без ограничений. */
         @JavascriptInterface

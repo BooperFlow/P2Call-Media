@@ -1,6 +1,6 @@
 // Открывает настоящую панель в Firefox и нажимает кнопки: node tests/panel.mjs <программа> [папка для снимков]
 import { spawn, execFileSync } from "node:child_process";
-import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve as full } from "node:path";
 import assert from "node:assert/strict";
@@ -221,6 +221,45 @@ try {
     await click("Сохранить копию");
     await until(`document.body.textContent.includes("Последняя копия:") && !document.querySelector("p.warn")`);
     await run(`void (window.fetch = window.plainFetch)`);
+    // Копия каждый день: неверное не принимается, а готовая открывается паролем и здесь же.
+    const folder = join(server.env.P2CALL_MEDIA_DIR, "copies");
+    await run(`void (document.querySelector("details.link").open = true)`);
+    const daily = async (place, one, two) => {
+      await write("input[name=copy_place]", place);
+      await write("input[name=copy_password]", one);
+      await write("input[name=copy_again]", two);
+      await click("Включить");
+    };
+    await daily(folder, "пароль копии", "другой пароль");
+    await has("Пароли не совпали");
+    await daily(join(tmpdir(), "p2cm-нет"), "пароль копии", "пароль копии");
+    await has("В эту папку не записать");
+    await shot("base-daily-form");
+    await daily(folder, "пароль копии", "пароль копии");
+    await has("Работает. Копии лежат в папке:");
+    await shot("base-daily");
+    const [sealed] = await readdir(folder);
+    assert.match(sealed, /^p2call-base-[0-9a-f]{8}-\d{4}-\d\d-\d\d\.p2c$/);
+    const bytes = [...await readFile(join(folder, sealed))];
+    await run(`(window.confirm = () => true, HTMLInputElement.prototype.click = function () {
+      const files = new DataTransfer();
+      files.items.add(new File([new Uint8Array(${JSON.stringify(bytes)})], "copy.p2c"));
+      this.files = files.files;
+      this.dispatchEvent(new Event("change"));
+    }, true)`);
+    await click("Вернуть из копии");
+    await has("Копия закрыта паролем");
+    const open = async (password) => {
+      await write("input[name=unlock]", password);
+      await run(`void document.querySelector("input[name=unlock]").form.requestSubmit()`);
+    };
+    await open("не тот пароль");
+    await has("Пароль не подошёл");
+    await open("пароль копии");
+    await until(`!document.querySelector("input[name=unlock]") && document.querySelector(".text.long")`);
+    await click("Выключить копии");
+    await until(`document.querySelector("details.link")`);
+    assert.equal((await readdir(folder)).length, 1);
     const copy = await fetch(`http://${server.address}/api/base/copy`, { headers: { Authorization: `Bearer ${server.token}` } });
     const saved = await copy.arrayBuffer();
     assert.ok(copy.ok && saved.byteLength > 1000);

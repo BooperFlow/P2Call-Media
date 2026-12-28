@@ -16,7 +16,7 @@ let lost = false;
 let locked = !sessionStorage.token;
 let checking = false;
 /** Что раскрыто и что начали писать: перерисовка этого не трогает. */
-const view = { more: false, code: null, naming: null, fresh: false, there: false, key: false, ended: false, people: false };
+const view = { more: false, code: null, naming: null, fresh: false, there: false, key: false, ended: false, people: false, folder: "", unlock: null };
 
 function h(kind, props, ...children) {
   const [tag, ...names] = kind.split(".");
@@ -55,16 +55,69 @@ async function ask(path, body) {
 
 /** Чем кончилось дело с копией базы. Android зовёт это сам: файлы на телефоне выбирает приложение. */
 window.copyDone = async (saved, fault) => {
+  if (/^copy_password/.test(fault)) {
+    // Копия закрыта: спрашиваем пароль и пробуем с ним.
+    view.unlock = fault;
+    draw(true);
+    document.querySelector("input[name=unlock]")?.focus();
+    return;
+  }
+  view.unlock = null;
   notice(t(fault || (saved ? "base_saved" : "base_restored")));
   if (!fault) { state = await (saved ? ask("base/copied", {}) : ask("state")); draw(true); }
 };
 
 /** Просит файл и ставит его на место базы. */
+let picked;
+async function send(password) {
+  const got = await fetch("/api/base/restore", { method: "POST", headers: { Authorization: `Bearer ${sessionStorage.token}`, "P2Call-Password": encodeURIComponent(password) }, body: picked });
+  window.copyDone(false, got.ok ? "" : (await got.json()).fault);
+}
 function restore() {
-  h("input", { type: "file", accept: ".db", onchange: async ({ target }) => {
-    const got = await fetch("/api/base/restore", { method: "POST", headers: { Authorization: `Bearer ${sessionStorage.token}` }, body: target.files[0] });
-    window.copyDone(false, got.ok ? "" : (await got.json()).fault);
-  } }).click();
+  if (window.Phone) return window.Phone.openBase();
+  h("input", { type: "file", accept: ".db,.p2c", onchange: ({ target }) => { picked = target.files[0]; send(""); } }).click();
+}
+
+/** Поле для пароля копии, если она закрыта. */
+const unlock = () => view.unlock && h("form.link", { onsubmit: (event) => {
+  event.preventDefault();
+  const password = event.target.unlock.value;
+  window.Phone ? window.Phone.openAgain(password) : send(password);
+} }, h("p", { role: "alert" }, t(view.unlock)), field("unlock", t("copy_password_own"), { type: "password", required: true }),
+  h("div.row", null, h("button.main", null, t("base_restore")), button(t("cancel"), () => { view.unlock = null; draw(true); }, "quiet")));
+
+/** Android выбрал папку, а потом записал в неё первую копию. */
+window.folderDone = (name) => { view.folder = name; draw(true); };
+window.autoDone = async (fault) => {
+  notice(t(fault || "auto_on"));
+  state = await ask("state");
+  draw(true);
+};
+
+/** Копия каждый день: папка и пароль, дальше всё само. */
+function daily(auto) {
+  if (auto) return h("article.link", null, h("h3", null, t("auto")),
+    auto.fault ? h("p.warn", { role: "status" }, t("auto_failed")) : h("p.soft", null, t("auto_works")), h("code.text", null, auto.place),
+    h("div.row", null, auto.phone && button(t("auto_now"), () => window.Phone?.copyNow(), "quiet"), button(t("auto_off"), () => confirm(t("sure_auto_off")) && act("base/auto", { place: "" }), "quiet")));
+  const phone = Boolean(window.Phone);
+  const save = async (event) => {
+    event.preventDefault();
+    const form = event.target;
+    if (form.copy_password.value !== form.copy_again.value) return notice(t("copy_differs"));
+    if (phone && !view.folder) return notice(t("copy_choose_first"));
+    const press = form.querySelector(".main");
+    press.disabled = true;
+    const done = await act("base/auto", { place: phone ? `phone:${view.folder}` : form.copy_place.value.trim(), password: form.copy_password.value }, phone ? "" : t("auto_on"));
+    if (!done) press.disabled = false;
+    else if (phone) window.Phone.copyNow();
+  };
+  return h("details.link", { open: Boolean(view.auto), ontoggle: (event) => { view.auto = event.target.open; } }, h("summary", null, t("auto")), h("p.soft", null, t("auto_note")),
+    h("form", { onsubmit: save },
+      phone ? h("div.row", null, button(t("copy_choose"), () => window.Phone.chooseFolder()), view.folder && h("strong", null, view.folder))
+        : field("copy_place", t("copy_where"), { required: true, placeholder: "/media/usb/P2Call" }, t("copy_where_note")),
+      field("copy_password", t("copy_password_own"), { type: "password", required: true, minLength: 8, maxLength: 100 }, t("copy_password_note")),
+      field("copy_again", t("copy_again"), { type: "password", required: true }),
+      h("div", null, h("button.main", null, t("turn_on")))));
 }
 
 /** Выполняет действие и показывает, что вышло. */
@@ -201,7 +254,7 @@ function base() {
     await act("base/power", { on }, on && t("base_ready"));
   };
   if (!own.on) return h("section.block", null, h("h2", null, t("base")), h("p.soft", null, t("base_what")), h("div.row", null, button(t("base_turn_on"), () => turn(true), "main"),
-    button(t("base_restore"), () => window.Phone ? window.Phone.openBase() : restore(), "quiet")));
+    button(t("base_restore"), restore, "quiet")), unlock());
   const reset = async (one) => {
     if (!confirm(t("sure_reset"))) return;
     try {
@@ -244,7 +297,7 @@ function base() {
     view.people && h("ul", null, own.people.map(person)),
     h("div", null, stale && h("p.warn", { role: "status" }, own.copied ? t("copy_old") : t("copy_none")), h("p.soft", null, t("base_copy_note")), own.copied && h("p.soft", null, `${t("copy_last")} ${new Date(own.copied).toLocaleDateString(lang)}`), h("div.row", null,
       button(t("base_copy"), () => window.Phone ? window.Phone.saveBase() : save(), "quiet"),
-      button(t("base_restore"), () => confirm(t("sure_restore")) && (window.Phone ? window.Phone.openBase() : restore()), "quiet"))));
+      button(t("base_restore"), () => confirm(t("sure_restore")) && restore(), "quiet")), unlock(), daily(own.auto)));
 }
 
 const field = (name, text, props, note) => h("label.field", null, h("span", null, text), h("input", { name, autocomplete: "off", spellcheck: false, ...props }), note && h("small", null, note));

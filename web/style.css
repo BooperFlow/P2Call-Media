@@ -68,6 +68,9 @@ button:disabled { opacity: .55; cursor: default; }
 .head { display: flex; align-items: center; gap: 12px; }
 .head h2 { flex: 1; }
 .link { background: var(--panel); border-radius: 14px; padding: 16px; display: grid; gap: 12px; }
+details.link summary { cursor: pointer; font-weight: 600; min-height: 28px; }
+details.link > * + * { margin-top: 12px; }
+.row + .link, .link + .link { margin-top: 12px; }
 .link .name { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }
 .link .name h3 { flex: 1; min-width: 8ch; overflow-wrap: anywhere; }
 .text { display: block; font: .88rem/1.5 ui-monospace, monospace; background: var(--ground); border-radius: 8px; padding: 10px 12px; overflow-wrap: anywhere; user-select: all; }
